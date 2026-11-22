@@ -53,6 +53,7 @@ namespace Core
         // --- new: track pending requests so we don't enqueue duplicates
         private HashSet<Vector3Int> pendingRequests = new HashSet<Vector3Int>();
         protected HashSet<Vector3Int> knownAllAirChunks = new HashSet<Vector3Int>();
+        private readonly HashSet<Vector3Int> pendingEmptyChunkUdates = new HashSet<Vector3Int>();
         
         private Settings settings;
         private int lodDistance;
@@ -304,6 +305,8 @@ namespace Core
                 {
                     RecordSkyOcclusion(res.coord, res.blocks, true);
                     knownAllAirChunks.Add(res.coord);
+                    if (res.needsSaveUpdate)
+                        pendingEmptyChunkUdates.Add(res.coord);
                     pendingRequests.Remove(res.coord);
                     return;
                 }
@@ -332,6 +335,7 @@ namespace Core
             chunk.blocks = res.blocks ?? new byte[ArrayIndexing.Volume];
             chunk.states = res.states ?? new BlockStateContainer[ArrayIndexing.Volume];
             chunk.blockDamage = res.blockDamage;
+            chunk.isDirty |= res.needsSaveUpdate;
             chunk.skyLight = res.skyLight ?? new byte[ArrayIndexing.Volume];
             chunk.blockLight = res.blockLight ?? new byte[ArrayIndexing.Volume];
             
@@ -1489,6 +1493,21 @@ namespace Core
                     chunk.isDirty = false;
                 }
             }
+            
+            // Empty chunks have no live Chunk to mark dirty. Reload their saved data
+            // only when saving, preserving states without keeping their arrays in memory.
+            foreach (Vector3Int coord in pendingEmptyChunkUdates)
+            {
+                // A block may have been placed here since the empty chunk was loaded.
+                // Its live data was saved above and must not be replaced by disk data.
+                if (chunks.ContainsKey(coord))
+                    continue;
+
+                Chunk chunk = new Chunk(coord);
+                if (WorldSaveSystem.LoadChunk(coord, chunk) && chunk.isDirty)
+                    WorldSaveSystem.SaveChunk(coord, chunk);
+            }
+            pendingEmptyChunkUdates.Clear();
             SaveSkyOcclusionMapIfDirty();
         }
         

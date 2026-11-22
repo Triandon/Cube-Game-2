@@ -167,9 +167,9 @@ Shader "Custom/PagedVoxelAtlas"
                                 [branch]
                 if (input.crackStage > 0u && _EffectsEnabled > 0.5)
                 {
-                    // Stages 1-3 occupy the first three tiles, left to right in the top row.
+                    //Stage 0 is empty, 1-3 are mining
                     // Reuse each face's existing UVs, including rotated/sloped/custom geometry.
-                    float effectTile = (float)(min(input.crackStage, 3u) - 1u);
+                    float effectTile = (float)min(input.crackStage, 3u);
                     float2 inset = 0.5 * _EffectsAtlas_TexelSize.xy * 4.0;
                     float2 effectLocal = clamp(tileLocal, inset, 1.0 - inset);
                     float2 effectUV = (float2(effectTile, 3.0) + effectLocal) * 0.25;

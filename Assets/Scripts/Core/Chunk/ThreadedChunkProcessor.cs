@@ -15,6 +15,7 @@ public static class ThreadedChunkProcessor
         const int S = CHUNK_SIZE;
         Vector3Int coord = req.coord;
         Dictionary<int, int> loadedBlockDamage = null;
+        bool needsSaveUpdate = false;
             
         if (req.allowDiskLoad && req.blocks == null && !string.IsNullOrEmpty(req.chunkSavePath))
         {
@@ -25,6 +26,7 @@ public static class ThreadedChunkProcessor
                 req.blocks = savedChunk.blocks;
                 req.states = savedChunk.states;
                 loadedBlockDamage = savedChunk.blockDamage;
+                needsSaveUpdate = savedChunk.isDirty;
                 req.specialMeshBlocks = savedChunk.GetSpecialMeshBlocksSnapshot();
 
                 req.meshOnly = true;
@@ -82,6 +84,7 @@ public static class ThreadedChunkProcessor
             emptyResult.isMeshRebuild = req.isMeshRebuild;
             emptyResult.meshRevision = req.meshRevision;
             emptyResult.blockDamage = loadedBlockDamage;
+            emptyResult.needsSaveUpdate = needsSaveUpdate;
 
             if (req.isMeshRebuild)
             {
@@ -99,7 +102,11 @@ public static class ThreadedChunkProcessor
         {
             return new ChunkGenResult(coord, center, req.states, null, blockEntities,
                 false, instantTickLocals, scheduledTickLocals, randomTickLocals,
-                skyLight, blockLight) {blockDamage = loadedBlockDamage};
+                skyLight, blockLight)
+            {
+                blockDamage = loadedBlockDamage,
+                needsSaveUpdate = needsSaveUpdate
+            };
         }
         
         // ------------------------------------

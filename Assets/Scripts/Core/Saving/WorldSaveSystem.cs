@@ -325,7 +325,7 @@ namespace Core
             }
             chunk.blockDamage = damage;
 
-            chunk.isDirty = false;
+            chunk.isDirty = version != ChunkSaveVersion;
             return true;
         }
 
