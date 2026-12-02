@@ -535,7 +535,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 'Version nr: TestBuild20A
+  m_text: 'Version nr: TestBuild20C
 
 
 '
@@ -7004,13 +7004,10 @@ MonoBehaviour:
   chunkPrefab: {fileID: 6105398898649497424, guid: 1f654b7fe82c83a489796eb872658c6f, type: 3}
   player: {fileID: 1344646476}
   viewDistance: 6
-  colliderDistance: 2
-  chunkCount: 0
   estimatedWorkItemMs: 0.5
   maximumEstimatedGraceSeconds: 10
   workerBacklogPerThread: 2
   visualChunksPerFrame: 4
-  initialPoolSize: 30
   pageVertexCapacity: 2097152
   pageIndexCapacity: 8388608
   pageCommandCapacity: 4096

@@ -71,7 +71,6 @@ public class MiscVariablesDisplay : MonoBehaviour
         playerCordsText.text = "Coords: " + playerPos;
 
         genQue.text = "Gen Que " + chunkManager.generationQue.Count;
-        transQue.text = "Trans Que " + chunkManager.transformQueue.Count;
         meshQue.text = "Mesh Que " + chunkManager.meshQue.Count;
         //loadQue.text = "Load que " + chunkManager.loadingQue.Count;
 

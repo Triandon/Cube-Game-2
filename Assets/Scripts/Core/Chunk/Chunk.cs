@@ -29,11 +29,8 @@ namespace Core
         public byte[] blockLight;
         
         public bool isDirty = false;
-        public bool isColliderDirty = false;
-        public int chunkNumber;
-        
         public ChunkManager chunkManager;
-        public ChunkRendering renderer;
+        internal Transform blockEntityParent;
         public ChunkLOD lod;
 
         public Chunk(Vector3Int coord)
@@ -230,7 +227,6 @@ namespace Core
             UpdateSpecialMeshBlock(localPos, id, states[ArrayIndexing.ToIndex(x, y, z)]);
             
             isDirty = true;
-            isColliderDirty = true;
         }
         
         public int GetBlockHealth(Vector3Int localPos)

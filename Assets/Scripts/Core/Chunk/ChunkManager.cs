@@ -17,21 +17,15 @@ namespace Core
         public GameObject chunkPrefab;
         public Transform player;
         public int viewDistance;
-        public int colliderDistance = 1;
 
         private Dictionary<Vector3Int, Chunk> chunks = new Dictionary<Vector3Int, Chunk>();
         private Vector3Int playerChunkCord;
-        public int chunkCount;
+        public int chunkCount => chunks.Count;
 
         public HashSet<Chunk> meshQue = new HashSet<Chunk>(); //mabye make private
-        private Queue<GameObject> chunkPool = new Queue<GameObject>();
         private readonly Queue<Vector3Int> chunkUnloadQueue = new Queue<Vector3Int>();
         private readonly HashSet<Vector3Int> queuedChunkUnloads = new HashSet<Vector3Int>();
         public HashSet<Vector3Int> generationQue = new HashSet<Vector3Int>(); //p
-        public Queue<(Chunk chunk, Vector3Int tragetPos)> transformQueue =
-            new Queue<(Chunk chunk, Vector3Int tragetPos)>(); //p
-
-        private readonly HashSet<Chunk> queueChunkActivations = new HashSet<Chunk>();
 
         [Header("Time Budgeting")]
         [SerializeField, Min(0.01f)] private float estimatedWorkItemMs = 0.5f;
@@ -40,8 +34,6 @@ namespace Core
         public int visualChunksPerFrame = 4;
 
         private FrameWorkBudget frameWorkBudget;
-
-        public int initialPoolSize = 30; // pre-instantiate this many chunks
 
         private ThreadedChunkWorker threadedWorker;
         private readonly Dictionary<Vector3Int, int> requestedMeshRevisions = new Dictionary<Vector3Int, int>();
@@ -99,14 +91,6 @@ namespace Core
             WorldSaveSystem.Initialize(Application.persistentDataPath);
             WorldSaveSystem.LoadSkyOcclusionMap(skyOcclusionMap);
             Debug.Log("Save path: " + WorldSaveSystem.GetChunkDirectory() + "/");
-
-            // Pre-create chunk pool
-            for (int i = 0; i < initialPoolSize; i++)
-            {
-                GameObject go = Instantiate(chunkPrefab, Vector3.zero, Quaternion.identity, transform);
-                go.SetActive(false);
-                chunkPool.Enqueue(go);
-            }
         }
 
         void Start()
@@ -185,6 +169,7 @@ namespace Core
             {
                 tickCaller?.UnregisterChunk(chunk);
                 ClearTileEntities(chunk);
+                ClearBlockEntities(chunk);
             }
             
             SaveSkyOcclusionMapIfDirty();
@@ -244,7 +229,7 @@ namespace Core
                 meshRebuildsInFlight.Remove(result.coord);
             }
 
-            if (!chunks.TryGetValue(result.coord, out Chunk chunk) || chunk?.renderer == null)
+            if (!chunks.TryGetValue(result.coord, out Chunk chunk))
                 return;
 
             if (!requestedMeshRevisions.TryGetValue(result.coord, out int currentRevision) ||
@@ -275,16 +260,6 @@ namespace Core
                 Debug.LogError($"Paged terrain upload failed for chunk {chunk.coord}; " +
                                "the chunk will keep its previous paged allocation, if any.");
             }
-            
-            chunk.isColliderDirty = false;
-            
-            // A pooled renderer stays inactive while its replacement mesh is built.
-            // Activating it earlier registers the old, potentially large mesh with
-            // Unity's renderer and causes the chunk-boundary Transform/SetActive spike.
-            if (!chunk.renderer.gameObject.activeSelf && queueChunkActivations.Add(chunk))
-            {
-                transformQueue.Enqueue((chunk, chunk.coord * Chunk.CHUNK_SIZE));
-            }
 
         }
 
@@ -311,18 +286,7 @@ namespace Core
                     return;
                 }
 
-                chunkCount++;
-                chunk = GenerateChunkShell(res.coord, chunkCount);
-            }
-            
-            Vector3 chunkWorldPos = new Vector3(
-                res.coord.x * Chunk.CHUNK_SIZE,
-                res.coord.y * Chunk.CHUNK_SIZE,
-                res.coord.z * Chunk.CHUNK_SIZE);
-
-            if (chunk.renderer != null)
-            {
-                chunk.renderer.transform.position = chunkWorldPos;
+                chunk = CreateChunk(res.coord);
             }
 
             bool hasSavedBefore = WasChunkLoadedFromDisk(res.coord);
@@ -330,6 +294,7 @@ namespace Core
             // Remove old runtime logic while its block data is still available.
             tickCaller?.UnregisterChunk(chunk);
             ClearTileEntities(chunk);
+            ClearBlockEntities(chunk);
 
             // Apply block data
             chunk.blocks = res.blocks ?? new byte[ArrayIndexing.Volume];
@@ -353,14 +318,6 @@ namespace Core
             // Rebuild runtime instances on the main thread after block data is installed.
             if (res.blockEntityLocals != null && res.blockEntityLocals.Count > 0)
             {
-                //Clear old entities in case if they exist
-                foreach (var be in chunk.blockEntities.Values)
-                {
-                    if (be != null)
-                        Destroy(be.gameObject);
-                }
-                chunk.blockEntities.Clear();
-                
                 foreach (var local in res.blockEntityLocals)
                 {
                     Vector3Int worldPos =
@@ -380,16 +337,8 @@ namespace Core
             // Lighting and loaded-neighbor state are authoritative only after the
             // chunk is installed. The generation worker intentionally returns data
             // without a throwaway mesh; schedule its first mesh from that final state.
-            if (chunk.renderer != null)
-                //&& res.meshData != null
-            {
-                meshQue.Add(chunk);
-                EnqueueNeighborRebuilds(chunk.coord);
-            }
-            else
-            {
-                meshQue.Add(chunk);
-            }
+            meshQue.Add(chunk);
+            EnqueueNeighborRebuilds(chunk.coord);
             
             tickCaller?.RegisterChunk(chunk, res.instantTickLocals, res.scheduledTickLocals,
                 res.randomTickLocals);
@@ -500,7 +449,7 @@ namespace Core
         
         private int GetQueuedWorkCount()
         {
-            return generationQue.Count + transformQueue.Count + meshQue.Count +
+            return generationQue.Count + meshQue.Count +
                    chunkUnloadQueue.Count + lightQueue.Count + skyRepairQueue.Count +
                    completedMeshRebuilds.Count;
         }
@@ -526,15 +475,6 @@ namespace Core
             return Mathf.Min(affordableItems, availableItems);
         }
         
-        private bool IsInsideCurrentView(Vector3Int coord)
-        {
-            Vector3Int offset = coord - playerChunkCord;
-            return Mathf.Abs(offset.x) <= viewDistance &&
-                   Mathf.Abs(offset.y) <= viewDistance &&
-                   Mathf.Abs(offset.z) <= viewDistance;
-        }
-        
-        
         private static readonly Vector3Int[] dirs =
         {
             Vector3Int.right, Vector3Int.left,
@@ -542,46 +482,9 @@ namespace Core
             new Vector3Int(0,0,1), new Vector3Int(0,0,-1)
         };
 
-        private Chunk GenerateChunkShell(Vector3Int coord, int chunkNumber)
+        private Chunk CreateChunk(Vector3Int coord)
         {
-            Chunk chunk = new Chunk(coord);
-            GameObject go;
-            Vector3Int worldPos = new Vector3Int(coord.x * Chunk.CHUNK_SIZE, coord.y * Chunk.CHUNK_SIZE,
-                coord.z * Chunk.CHUNK_SIZE);
-
-            chunk.lod = ComputeLOD(coord);
-
-            if (chunkPool.Count > 0)
-            {
-                go = chunkPool.Dequeue();
-                chunk.coord = coord;
-                chunk.chunkManager = this;
-
-                chunk.isDirty = false;
-
-                go.SetActive(false);
-                // Moving an inactive transform is cheap. Keep it inactive until its
-                // new mesh has been applied; otherwise SetActive registers the stale
-                // pooled mesh and can monopolize this frame's main-thread time.
-                go.transform.position = worldPos;
-            }
-            else
-            {
-                go = Instantiate(chunkPrefab, Vector3.zero, Quaternion.identity, transform);
-                chunk.coord = coord;
-                chunk.chunkManager = this;
-                go.transform.position = worldPos;
-                go.SetActive(false);
-            }
-
-            chunk.chunkNumber = chunkNumber;
-
-            go.name = "Chunk_" + coord.x + "_" + coord.y + "_" + coord.z + "_chunk_nr" + chunk.chunkNumber + "_LOD" +
-                      chunk.lod;
-            ChunkRendering rendering = go.GetComponent<ChunkRendering>();
-            chunk.renderer = rendering;
-            rendering.SetChunkData(chunk);
-
+            Chunk chunk = new Chunk(coord) { chunkManager = this, lod = ComputeLOD(coord) };
             chunks.Add(coord, chunk);
             return chunk;
         }
@@ -644,8 +547,9 @@ namespace Core
             return incoming;
         }
 
-        private void RemoveChunk(Chunk chunk, Vector3Int coord)
+        private void RemoveChunk(Chunk chunk)
         {
+            Vector3Int coord = chunk.coord;
             pagedTerrainStorage?.Remove(coord);
             tickCaller?.UnregisterChunk(chunk);
             ClearTileEntities(chunk);
@@ -657,30 +561,12 @@ namespace Core
             
             UnregisterBlockLightSources(chunk);
 
-            // The logical chunk is discarded below; do not allocate empty replacement
-            // arrays immediately before it becomes unreachable. The pooled object is
-            // only the renderer GameObject, and a new Chunk owns the next data set.
+            ClearBlockEntities(chunk);
             chunk.blocks = null;
             chunk.states = null;
             chunk.skyLight = null;
             chunk.blockLight = null;
             chunk.specialMeshBlocks.Clear();
-            chunk.chunkNumber = -1;
-            
-            //Removes old BE
-            foreach (var be in chunk.blockEntities.Values)
-            {
-                if (be != null)
-                {
-                    Destroy(be.gameObject);
-                }
-            }
-            chunk.blockEntities.Clear();
-            //chunk.name = $"Chunk_{coord.x}_{coord.y}_{coord.z}_chunk_nr{chunkCount}";
-
-            // return to pool
-            chunk.renderer.gameObject.SetActive(false);
-            chunkPool.Enqueue(chunk.renderer.gameObject);
 
             meshQue.Remove(chunk);
             generationQue.Remove(coord);
@@ -692,73 +578,14 @@ namespace Core
 
             chunks.Remove(coord);
             queuedChunkUnloads.Remove(coord);
-            chunkCount--;
         }
 
         public void TrimUnusedChunks()
         {
-            List<(Vector3Int coord, Chunk chunk)> chunksToRemove = new List<(Vector3Int coord, Chunk chunk)>();
-
-            foreach (var kvp in chunks)
+            foreach (Chunk chunk in chunks.Values.Where(
+                         c => IsOutsideRenderDistance(c.coord)).ToList())
             {
-                Chunk chunk = kvp.Value;
-                Vector3Int coord = kvp.Key;
-                
-                if(IsChunkInTransformQueue(coord, chunk))
-                    continue;
-
-                // Calculate distance from player chunk
-                int distanceX = Mathf.Abs(coord.x - playerChunkCord.x);
-                int distanceY = Mathf.Abs(coord.y - playerChunkCord.y);
-                int distanceZ = Mathf.Abs(coord.z - playerChunkCord.z);
-
-                if (distanceX > viewDistance || distanceY > viewDistance || distanceZ > viewDistance)
-                {
-                    pagedTerrainStorage?.Remove(coord);
-                    tickCaller?.UnregisterChunk(chunk);
-                    ClearTileEntities(chunk);
-                    UnregisterBlockLightSources(chunk);
-                    if (chunk.isDirty)
-                    {
-                        // Save changes before removing
-                        WorldSaveSystem.SaveChunk(coord, chunk);
-                        Destroy(chunk.renderer.gameObject);
-                    }
-                    else
-                    {
-                        Destroy(chunk.renderer.gameObject);
-                    }
-
-                    chunk.blocks = new byte[ArrayIndexing.Volume];
-                    chunk.states = new BlockStateContainer[ArrayIndexing.Volume];
-                    chunk.chunkNumber = -1;
-                    
-                    //Removes old BE
-                    foreach (var be in chunk.blockEntities.Values)
-                    {
-                        if (be != null)
-                        {
-                            Destroy(be.gameObject);
-                        }
-                    }
-                    chunk.blockEntities.Clear();
-                    
-                    meshQue.Remove(chunk);
-                    generationQue.Remove(coord);
-                    pendingRequests.Remove(coord);
-                    requestedMeshRevisions.Remove(coord);
-                    meshRebuildsInFlight.Remove(coord);
-                    
-                    // Chunk is outside the new view distance
-                    chunksToRemove.Add((coord,chunk));
-                }
-            }
-
-            // Remove from dictionary
-            foreach (var key in chunksToRemove)
-            {
-                chunks.Remove(key.coord);
-                chunkCount--;
+                RemoveChunk(chunk);
             }
         }
 
@@ -798,7 +625,7 @@ namespace Core
 
             // A generated all-air chunk is deliberately kept virtual. Treat it
             // as transparent without doing the much more expensive operation of
-            // materializing a renderer just so a neighboring face can sample it.
+            // allocating a chunk just so a neighboring face can sample it.
             if (!world.IsChunkInsideOfWorld(chunkCoord) || !knownAllAirChunks.Contains(chunkCoord))
                 return VoxelLight.Min;
 
@@ -843,10 +670,7 @@ namespace Core
             generationQue.Remove(chunkCord);
             pendingRequests.Remove(chunkCord);
 
-            chunkCount++;
-            Chunk chunk = GenerateChunkShell(chunkCord, chunkCount);
-            chunk.blocks = new byte[ArrayIndexing.Volume];
-            chunk.states = new BlockStateContainer[ArrayIndexing.Volume];
+            Chunk chunk = CreateChunk(chunkCord);
 
             if (WorldSaveSystem.ChunkSaveExist(chunkCord))
             {
@@ -859,7 +683,7 @@ namespace Core
             
             RegisterBlockLightSources(chunk);
             
-            // All-air chunks normally stay virtual, so this shell did not pass
+            // All-air chunks normally stay virtual, so this chunk did not pass
             // through ThreadedChunkProcessor and its light arrays still contain
             // zeroes. Seed its direct sunlight before applying the first placed
             // block; otherwise the incremental repair has no lit neighbor to
@@ -1062,30 +886,65 @@ namespace Core
             if (chunk.blockEntities.ContainsKey(local))
                 return;
 
-            if (!BlockEntityRegistry.TryCreate(block.id, chunk.renderer.transform,
+            Transform parent = chunk.blockEntityParent;
+
+            if (!BlockEntityRegistry.TryCreate(block.id, parent != null ? parent : transform,
                     worldPos, out InventoryHolder holder))
             {
                 return;
             }
 
-            chunk.blockEntities[local] = holder;
+            if (parent == null)
+            {
+                Vector3Int coord = chunk.coord;
+                GameObject host = Instantiate(chunkPrefab, (Vector3)(coord * Chunk.CHUNK_SIZE),
+                    Quaternion.identity, transform);
+                host.name = $"Chunk_{coord.x}_{coord.y}_{coord.z}";
+                chunk.blockEntityParent = host.transform;
+                holder.transform.SetParent(host.transform, true);
+            }
+
+            chunk.blockEntities.Add(local, holder);
         }
 
         private void RemoveBlockEntityAtWorldPos(Vector3Int worldPos)
         {
             Chunk chunk = GetChunkFromWorldPos(worldPos);
-            if(chunk == null)
+            if (chunk == null)
                 return;
 
             Vector3Int local = chunk.WorldToLocal(worldPos);
             
-            if(!chunk.blockEntities.TryGetValue(local, out InventoryHolder holder))
+            if (!chunk.blockEntities.TryGetValue(local, out InventoryHolder holder))
                 return;
             
             holder.SaveInventory();
             
-            Destroy(holder.gameObject);
             chunk.blockEntities.Remove(local);
+            if (chunk.blockEntities.Count == 0)
+            {
+                ClearBlockEntities(chunk);
+            }
+            else
+            {
+                Destroy(holder.gameObject);
+            }
+        }
+        
+        private static void ClearBlockEntities(Chunk chunk)
+        {
+            if (chunk.blockEntityParent == null)
+                return;
+
+            foreach (InventoryHolder holder in chunk.blockEntities.Values)
+            {
+                if (holder != null)
+                    holder.SaveInventory();
+            }
+            chunk.blockEntities.Clear();
+            chunk.blockEntityParent.gameObject.SetActive(false);
+            Destroy(chunk.blockEntityParent.gameObject);
+            chunk.blockEntityParent = null;
         }
         
         public bool SetBlockState(
@@ -1149,7 +1008,6 @@ namespace Core
             // - stores the state container
             // - updates special-mesh tracking
             // - marks the chunk dirty for saving
-            // - marks the collider dirty
             chunk.SetBlockLocal(local, blockId, state, preserveDamage: true);
                 
             // Rebuild this chunk so rendering reflects the state change.
@@ -1169,7 +1027,7 @@ namespace Core
             tickCaller?.UnregisterChunk(chunk);
             ClearTileEntities(chunk);
             
-            chunk.blockEntities.Clear();
+            ClearBlockEntities(chunk);
 
             for (int x = 0; x < Chunk.CHUNK_SIZE; x++)
             for (int y = 0; y < Chunk.CHUNK_SIZE; y++)
@@ -1451,25 +1309,12 @@ namespace Core
         {
             foreach (var chunk in chunks.Values)
             {
-                if (chunk == null || chunk.renderer == null)
-                    continue;
-
                 Chunk.ChunkLOD newLod = ComputeLOD(chunk.coord);
 
                 if (chunk.lod != newLod)
                 {
                     chunk.lod = newLod;
-
-                    // Tell renderer (for now: just store it)
-                    //chunk.renderer.SetLOD(newLod);
-
-                    // Debug proof
-                    chunk.renderer.gameObject.name =
-                        $"Chunk_{chunk.coord.x}_{chunk.coord.y}_{chunk.coord.z}_chunk_nr_{chunk.chunkNumber.ToString()}_LOD{(int)newLod}";
                     
-                    chunk.isColliderDirty = true;
-                    
-                    // Later: this will enqueue a mesh rebuild
                     meshQue.Add(chunk);
                     EnqueueNeighborRebuilds(chunk.coord);
                 }
@@ -1640,10 +1485,9 @@ namespace Core
         private void ProcessLightingIntegration()
         {
             EnsureLightPropagator();
-            double lightingCutoff = 0.40 +
+            double lightingCutoff = 0.55 +
                                     (chunkUnloadQueue.Count == 0 ? 0.10 : 0.0) +
                                     (generationQue.Count == 0 ? 0.10 : 0.0) +
-                                    (transformQueue.Count == 0 ? 0.15 : 0.0) +
                                     (meshQue.Count == 0 ? 0.25 : 0.0);
             bool repairedSkyLight = false;
             while (skyRepairQueue.Count > 0 &&
@@ -1664,9 +1508,8 @@ namespace Core
             while (lightQueue.Count > 0 && frameWorkBudget.HasTimeRemaining(lightingCutoff))
             {
                 Chunk chunk = lightQueue.Dequeue();
-                // A queued chunk may have been unloaded or its pooled shell reused
-                // before reaching the front of the lighting queue.
-                if (chunk?.blocks == null || GetChunk(chunk.coord) != chunk)
+                // The coordinate may already belong to a newly loaded chunk.
+                if (!IsLoaded(chunk))
                     continue;
 
                 lightPropagator.PropagateExistingSkyLight(GetSkyPropagationSeeds(chunk));
@@ -1749,15 +1592,11 @@ namespace Core
         {
             foreach (Chunk changed in lightWorld.DrainTouchedChunks())
             {
-                if (changed?.renderer == null)
+                if (!IsLoaded(changed))
                     continue;
                 
                 meshQue.Add(changed);
-                foreach (Vector3Int direction in dirs)
-                {
-                    if (chunks.TryGetValue(changed.coord + direction, out Chunk neighbor) && neighbor?.renderer != null)
-                        meshQue.Add(neighbor);
-                }
+                EnqueueNeighborRebuilds(changed.coord);
             }
         }
 
@@ -1966,24 +1805,13 @@ namespace Core
         }
 
 
-        private bool IsChunkBusy(Vector3Int coord, Chunk chunk)
+        private bool IsLoaded(Chunk chunk)
         {
-            return pendingRequests.Contains(coord) ||
-                   generationQue.Contains(coord) ||
-                   meshQue.Contains(chunk) ||
-                   transformQueue.Any(t => t.chunk == chunk);
-        }
-
-        private bool IsChunkInTransformQueue(Vector3Int coord, Chunk chunk)
-        {
-            return transformQueue.Any(t => t.chunk == chunk);
+            return chunk != null && GetChunk(chunk.coord) == chunk;
         }
 
         private bool BuildChunkMesh(Chunk chunk)
         {
-            if (chunk == null || chunk.renderer == null || chunk.blocks == null)
-                return false;
-            
             // Keep at most one expensive worker rebuild active for a coordinate.
             // If it was dirtied while running, its HashSet entry remains queued and
             // ApplyMeshRebuildResult will discard the stale result before retrying.
@@ -2034,14 +1862,8 @@ namespace Core
         
         private void EnqueueNeighborRebuilds(Vector3Int coord)
         {
-            foreach (var d in dirs)
-            {
-                if (chunks.TryGetValue(coord + d, out Chunk neighbor) &&
-                    neighbor.renderer && neighbor.renderer.gameObject)
-                {
-                    meshQue.Add(neighbor);
-                }
-            }
+            foreach (Vector3Int direction in dirs)
+                AddIfExists(coord + direction);
         }
 
         
@@ -2060,14 +1882,10 @@ namespace Core
             if (localPos.z == Chunk.CHUNK_SIZE - 1) AddIfExists(coord + new Vector3Int(0, 0, 1));
         }
 
-        private void AddIfExists(Vector3Int c)
+        private void AddIfExists(Vector3Int coord)
         {
-            if (chunks.TryGetValue(c, out Chunk n) && n != null && n.renderer.gameObject != null)
-            {
-                meshQue.Add(n);
-                n.isColliderDirty = true;
-            }
-                
+            if (chunks.TryGetValue(coord, out Chunk neighbor))
+                meshQue.Add(neighbor);
         }
 
         private bool IsOutsideRenderDistance(Vector3Int coord)
@@ -2188,8 +2006,7 @@ namespace Core
 
             foreach (var chunk in meshQue)
             {
-                if (chunk == null || chunk.renderer == null || chunk.renderer.gameObject == null ||
-                    IsOutsideRenderDistance(chunk.coord))
+                if (!IsLoaded(chunk) || IsOutsideRenderDistance(chunk.coord))
                 {
                     toRemove ??= new List<Chunk>();
                     toRemove.Add(chunk);
@@ -2245,10 +2062,8 @@ namespace Core
             ProcessChunkUnloads();
 
             // Generation QUE and sorting!
-            
-            double generationCutoff = 0.60 +
-                                      (transformQueue.Count == 0 ? 0.15 : 0.0) +
-                                      (meshQue.Count == 0 ? 0.25 : 0.0);
+
+            double generationCutoff = meshQue.Count == 0 ? 1.0 : 0.75;
             
             if (generationQue.Count > 0 && frameWorkBudget.HasTimeRemaining(generationCutoff))
             {
@@ -2268,30 +2083,6 @@ namespace Core
                     visualChunksPerFrame++;
                 }
             }
-            
-            if (transformQueue.Count > 0)
-            {
-                double transformCutoff = meshQue.Count == 0 ? 1.0 : 0.75;
-            
-                //Transform que
-                while (transformQueue.Count > 0 && frameWorkBudget.HasTimeRemaining(transformCutoff))
-                {
-                    var t = transformQueue.Dequeue();
-                    queueChunkActivations.Remove(t.chunk);
-                    if (t.chunk != null && t.chunk.renderer != null
-                        && t.chunk.renderer.gameObject != null && 
-                        chunks.ContainsKey(t.chunk.coord))
-                    {
-                        t.chunk.renderer.transform.position = t.tragetPos;
-                        t.chunk.renderer.gameObject.SetActive(true);
-                        visualChunksPerFrame++;
-
-                        //EnqueueNeighborRebuilds(t.chunk.coord);
-                        // The transform does not change the meshing of neighbor chunks
-                        // was needed before ill think
-                    }
-                }
-            }
 
             // Build meshes from meshQue (distance prioritized)
             if (meshQue.Count > 0 && frameWorkBudget.hasTimeRemaining)
@@ -2303,26 +2094,19 @@ namespace Core
                 for (int i = 0; i < sortedChunks.Count && frameWorkBudget.hasTimeRemaining; i++)
                 {
                     Chunk chunkToBuild = sortedChunks[i];
-                    if (chunkToBuild != null && chunkToBuild.renderer.gameObject != null)
+                    if (BuildChunkMesh(chunkToBuild))
                     {
-                        if (BuildChunkMesh(chunkToBuild))
-                        {
-                            // Remove only when the chunk is scheduled for the rebuild.
-                            meshQue.Remove(chunkToBuild);
-                            visualChunksPerFrame++;
-                        }
+                        meshQue.Remove(chunkToBuild);
+                        visualChunksPerFrame++;
                     }
                 }
             }
-            //Debug.Log(generationQue.Count+ " " + meshQue.Count + " " + transformQueue.Count);
-            //Debug.Log(meshQue);
         }
         
         private void ProcessChunkUnloads()
         {
-            double unloadCutoff = 0.50 +
+            double unloadCutoff = 0.65 +
                                   (generationQue.Count == 0 ? 0.10 : 0.0) +
-                                  (transformQueue.Count == 0 ? 0.15 : 0.0) +
                                   (meshQue.Count == 0 ? 0.25 : 0.0);
             while (chunkUnloadQueue.Count > 0 && frameWorkBudget.HasTimeRemaining(unloadCutoff))
             {
@@ -2330,12 +2114,12 @@ namespace Core
                 queuedChunkUnloads.Remove(coord);
 
                 // The player can turn around before a deferred unload is reached.
-                if (IsInsideCurrentView(coord))
+                if (!IsOutsideRenderDistance(coord))
                     continue;
 
                 if (chunks.TryGetValue(coord, out Chunk chunk))
                 {
-                    RemoveChunk(chunk, coord);
+                    RemoveChunk(chunk);
                     visualChunksPerFrame++;
                 }
                     
