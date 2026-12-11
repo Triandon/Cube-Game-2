@@ -38,6 +38,7 @@ public class PlayerInteraction : MonoBehaviour
         inventory = GetComponent<InventoryHolder>().Inventory;
         hotBarUI = FindAnyObjectByType<HotBarUI>();
         playerEntity = GetComponent<PlayerEntity>();
+        
     }
 
     // Start is called once before the first execution of Update after the MonoBehaviour is created
@@ -52,6 +53,7 @@ public class PlayerInteraction : MonoBehaviour
     {
         CheckForHit();
         HandleInput();
+        HandleButtonInput();
         
         if(!IsTryingToInteract())
             return;
@@ -79,8 +81,12 @@ public class PlayerInteraction : MonoBehaviour
             if (block != null && block.id != 0)
             {
                 block?.OnClicked(target, state, block, player);
+
+                int miningDamageLocal = miningDamage;
+                if (playerEntity.inCreative)
+                    miningDamageLocal = 999;
                 
-                if (!chunkManager.DamageBlockAtWorldPos(target, miningDamage, out bool destroyed) || !destroyed)
+                if (!chunkManager.DamageBlockAtWorldPos(target, miningDamageLocal, out bool destroyed) || !destroyed)
                     return;
 
                 Item item = null;
@@ -153,6 +159,14 @@ public class PlayerInteraction : MonoBehaviour
                     inventory.RemoveItemFromSlot(hotBarUI.GetSelectedSlot(), 1);
                 }
             }
+        }
+    }
+
+    private void HandleButtonInput()
+    {
+        if (Input.GetKeyDown(KeyCode.C))
+        {
+            playerEntity.inCreative = !playerEntity.inCreative;
         }
     }
     

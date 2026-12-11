@@ -25,6 +25,7 @@ namespace Player
         [Header("World State")] [SerializeField]
         private Vector3 worldPosition;
         private Vector3 velocity;
+        public bool inCreative;
 
         [Header("Held Item")]
         [SerializeField] private ItemStack heldItemStack = ItemStack.Empty;

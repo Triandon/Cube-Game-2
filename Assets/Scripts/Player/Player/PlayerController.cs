@@ -1,5 +1,6 @@
 using System;
 using Core;
+using Player;
 using TMPro;
 using UnityEngine;
 
@@ -30,7 +31,8 @@ public class PlayerControllerClass : MonoBehaviour
     [Header(("Creative mode settings"))] 
     public float flySpeed = 8f;
     public float runFlySpeed = 29;
-    public bool creativeMode = false;
+    private PlayerEntity playerEntity;
+    private bool creativeMode => playerEntity.inCreative;
     
     private float horizontal;
     private float vertical;
@@ -42,6 +44,11 @@ public class PlayerControllerClass : MonoBehaviour
     private CursorLockMode lastLockState;
     private float lastGroundedTime;
     public TMP_InputField chatBox;
+
+    private void Awake()
+    {
+        playerEntity = FindAnyObjectByType<PlayerEntity>();
+    }
 
     private void Start()
     {
@@ -146,21 +153,21 @@ public class PlayerControllerClass : MonoBehaviour
 
         if (Input.GetButton("Jump"))
             flyVertical += 1f;
+        
         if (Input.GetKey(KeyCode.LeftControl))
             flyVertical -= 1f;
         
-        if (Input.GetButtonDown("Sprint") && isGrounded)
+        if (Input.GetButtonDown("Sprint") && (isGrounded || creativeMode))
             isSprinting = true;
 
         if (Input.GetButtonUp("Sprint"))
             isSprinting = false;
 
-        if (isGrounded && Input.GetButtonDown("Jump"))
+        if (Input.GetButtonDown("Jump") && isGrounded && !creativeMode)
             jumpRequest = true;
 
-        if (Input.GetKeyDown(KeyCode.C))
+        if (creativeMode)
         {
-            creativeMode = !creativeMode;
             verticalMomentum = 0f;
             jumpRequest = false;
             isGrounded = false;
