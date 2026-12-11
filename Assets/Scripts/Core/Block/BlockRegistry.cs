@@ -65,6 +65,7 @@ namespace Core.Block
                 Block b = kv.Value;
                 if (key >= 0 && key < 256)
                 {
+                    b.Models?.Load();
                     arr[key] = b;
                 }
             }

@@ -29,6 +29,14 @@ namespace Core.Block
         public bool isCentered = false;
         public int shapeIndex = (int)BlockShapes.Cube;
         
+        public BlockModelSet Models { get; private set; }
+
+        public void SetModel(BlockModelSet models)
+        {
+            Models = models ?? throw new ArgumentNullException(nameof(models));
+            isTransparent = true;
+        }
+        
         public virtual bool HasBlockEntity => false;
         public virtual bool HasTileEntity => TileEntityRegistry.HasTileEntity(id);
         public virtual TileEntity CreateTileEntity() => TileEntityRegistry.Create(id);

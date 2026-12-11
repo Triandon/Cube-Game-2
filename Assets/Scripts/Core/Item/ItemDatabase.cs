@@ -14,6 +14,7 @@ namespace Core.Item
         public static Item StickItem;
         public static Item PlankItem;
         public static Item TreeTrunkItem;
+        public static Item Sapling;
         
         
         static ItemDatabase()
@@ -120,6 +121,11 @@ namespace Core.Item
             //Tree trunk
             TreeTrunkItem = new Item(30, itemName: "TreeTrunk", isBlock: true, BlockDataBase.TreeTrunk.id, textureIndex: 6, maxStackSize: 64);
             ItemRegistry.RegisterItem(TreeTrunkItem);
+            
+            // sapling
+            Sapling = new Item(31, "Sapling", isBlock: true, BlockDataBase.SaplingBlock.id, textureIndex: 2,
+                maxStackSize: 64);
+            ItemRegistry.RegisterItem(Sapling);
         }
     
         public static void Init(){}

@@ -33,6 +33,7 @@ namespace Core.Block
         public static Block Chest2;
         public static Block PipeBlock;
         public static Block TreeTrunk;
+        public static Block SaplingBlock;
         
         static BlockDataBase()
         {
@@ -157,6 +158,10 @@ namespace Core.Block
             TreeTrunk = new TreeTrunkBlock(26, "TreeTrunk", MaterialDatabase.Wood, top: 6, side: 6, bottom: 6);
             TreeTrunk.dropItemId = 6;
             BlockRegistry.RegisterBlock(TreeTrunk);
+            
+            // Sapling block
+            SaplingBlock = new SaplingBlock(27);
+            BlockRegistry.RegisterBlock(SaplingBlock);
             
             Debug.Log("Blocks registered (static)");
         }

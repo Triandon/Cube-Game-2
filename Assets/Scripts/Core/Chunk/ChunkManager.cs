@@ -1000,7 +1000,9 @@ namespace Core
             if (alreadyHasState && previousValue == value)
                 return false;
 
-            // Modify this placed block's state container.
+            // A meshing job may still be reading the previous model variant from its snapshot.
+            if (block.Models != null)
+                state = state.Copy();
             state.SetState(stateName, value);
             
             // Store the block again with the same ID and updated state.
@@ -1088,19 +1090,107 @@ namespace Core
 
             return chunk.states[ArrayIndexing.ToIndex(local.x, local.y, local.z)];
         }
+        
+        public bool TryGetBlockHit(Vector3 origin, Vector3 direction, float distance, out Vector3Int hitBlockPos, out Vector3Int hitNormal)
+        {
+            hitBlockPos = default;
+            hitNormal = default;
+
+            if (direction.sqrMagnitude < 0.000001f)
+                return false;
+
+            Vector3 dir = direction.normalized;
+            Vector3Int current = Vector3Int.FloorToInt(origin);
+
+            int stepX = dir.x >= 0f ? 1 : -1;
+            int stepY = dir.y >= 0f ? 1 : -1;
+            int stepZ = dir.z >= 0f ? 1 : -1;
+
+            float tDeltaX = dir.x == 0f ? float.PositiveInfinity : Mathf.Abs(1f / dir.x);
+            float tDeltaY = dir.y == 0f ? float.PositiveInfinity : Mathf.Abs(1f / dir.y);
+            float tDeltaZ = dir.z == 0f ? float.PositiveInfinity : Mathf.Abs(1f / dir.z);
+
+            float nextBoundaryX = current.x + (stepX > 0 ? 1f : 0f);
+            float nextBoundaryY = current.y + (stepY > 0 ? 1f : 0f);
+            float nextBoundaryZ = current.z + (stepZ > 0 ? 1f : 0f);
+
+            float tMaxX = dir.x == 0f ? float.PositiveInfinity : Mathf.Abs((nextBoundaryX - origin.x) / dir.x);
+            float tMaxY = dir.y == 0f ? float.PositiveInfinity : Mathf.Abs((nextBoundaryY - origin.y) / dir.y);
+            float tMaxZ = dir.z == 0f ? float.PositiveInfinity : Mathf.Abs((nextBoundaryZ - origin.z) / dir.z);
+
+            hitNormal = -Vector3Int.RoundToInt(dir);
+            if (HitsCell(current, origin, dir, distance, ref hitNormal))
+            {
+                hitBlockPos = current;
+                return true;
+            }
+
+            float traveled = 0f;
+            while (traveled <= distance)
+            {
+                if (tMaxX < tMaxY && tMaxX < tMaxZ)
+                {
+                    current.x += stepX;
+                    traveled = tMaxX;
+                    tMaxX += tDeltaX;
+                    hitNormal = new Vector3Int(-stepX, 0, 0);
+                }
+                else if (tMaxY < tMaxZ)
+                {
+                    current.y += stepY;
+                    traveled = tMaxY;
+                    tMaxY += tDeltaY;
+                    hitNormal = new Vector3Int(0, -stepY, 0);
+                }
+                else
+                {
+                    current.z += stepZ;
+                    traveled = tMaxZ;
+                    tMaxZ += tDeltaZ;
+                    hitNormal = new Vector3Int(0, 0, -stepZ);
+                }
+
+                if (traveled > distance)
+                    break;
+
+                if (HitsCell(current, origin, dir, distance, ref hitNormal))
+                {
+                    hitBlockPos = current;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+        
+        private bool HitsCell(Vector3Int cell, Vector3 origin, Vector3 direction, float distance, ref Vector3Int normal)
+        {
+            byte id = GetBlockAtWorldPos(cell);
+            if (id == 0) return false;
+            var models = BlockRegistry.GetBlock(id)?.Models;
+            if (models == null) return true;
+            var model = models.Resolve(GetBlockStateAtWorldPos(cell));
+            return model == null || model.Raycast(new Ray(origin - cell, direction), distance, ref normal);
+        }
 
         public bool CheckForVoxel(float _x, float _y, float _z)
         {
             Vector3 samplePos = new Vector3(_x, _y, _z);
             Vector3Int worldBlockPos = Vector3Int.FloorToInt(samplePos);
 
-            if (!TryGetCollisionBlock(worldBlockPos, out Chunk chunk, out Vector3Int local, out byte blockId))
+            if (!TryGetCollisionBlock(worldBlockPos, out Chunk chunk, out Vector3Int local, out Block.Block block))
                 return false;
+            
+            Vector3 localPoint = samplePos - worldBlockPos;
+            var models = block.Models;
+            if (models != null)
+            {
+                var model = models.Resolve(chunk.states[ArrayIndexing.ToIndex(local.x, local.y, local.z)]);
+                return model == null || model.Contains(localPoint);
+            }
 
             if (!TryGetBlockCollisionBounds(chunk, local, out Vector3 min, out Vector3 max))
                 return false;
-
-            Vector3 localPoint = samplePos - worldBlockPos;
             const float eps = 0.0001f;
             
             return localPoint.x >= min.x - eps && localPoint.x <= max.x + eps &&
@@ -1179,11 +1269,11 @@ namespace Core
         }
 
         private bool TryGetCollisionBlock(Vector3Int worldBlockPos, out Chunk chunk, out Vector3Int local,
-            out byte blockId)
+            out Block.Block block)
         {
             chunk = GetChunkFromWorldPos(worldBlockPos);
             local = default;
-            blockId = 0;
+            block = null;
 
             if (chunk == null)
                 return false;
@@ -1195,13 +1285,15 @@ namespace Core
                 local.z < 0 || local.z >= Chunk.CHUNK_SIZE)
                 return false;
 
-            blockId = chunk.blocks[ArrayIndexing.ToIndex(local.x, local.y, local.z)];
+            byte blockId = chunk.blocks[ArrayIndexing.ToIndex(local.x, local.y, local.z)];
             if (blockId == 0)
                 return false;
 
-            Block.Block block = BlockRegistry.GetBlock(blockId);
+            block = BlockRegistry.GetBlock(blockId);
+            if (block == null)
+                return false;
 
-            if (!block.isTransparent)
+            if (!block.isTransparent || block.Models != null)
                 return true;
             
             BlockStateContainer state = chunk.states[ArrayIndexing.ToIndex(local.x, 

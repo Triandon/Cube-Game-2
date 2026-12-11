@@ -535,7 +535,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 'Version nr: TestBuild20C
+  m_text: 'Version nr: TestBuild21
 
 
 '
@@ -4542,9 +4542,8 @@ MonoBehaviour:
   groundProbeDistance: 0.05
   groundedGraceTime: 0.08
   maxStepHeight: 0.3
-  flySpeed: 100
-  runFlySpeed: 29
-  creativeMode: 0
+  flySpeed: 12
+  runFlySpeed: 99
   chatBox: {fileID: 0}
 --- !u!4 &1344646476
 Transform:
@@ -4588,6 +4587,7 @@ MonoBehaviour:
   jumpStrength: 5
   isGrounded: 0
   worldPosition: {x: 0, y: 0, z: 0}
+  inCreative: 0
   heldItemStack:
     itemId: 0
     count: 0

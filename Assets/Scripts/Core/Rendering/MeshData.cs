@@ -155,6 +155,7 @@ public static class ChunkMeshGeneratorThreaded
     {
         for (int w = 0; w < CHUNK_SIZE; w++)
         {
+            bool borderFace = w == (dir.x + dir.y + dir.z > 0 ? CHUNK_SIZE - 1 : 0);
             for (int u = 0; u < CHUNK_SIZE; u++)
             {
                 for (int v = 0; v < CHUNK_SIZE; v++)
@@ -189,7 +190,8 @@ public static class ChunkMeshGeneratorThreaded
                         if (current == 0)
                             continue;
 
-                        renderFace = neighbor == 0;
+                        // A neighboring chunk can contain special blocks even if this one has none.
+                        renderFace = neighbor == 0 || (borderFace && ShouldRenderGreedyFace(neighbor, false, 1));
                     }
                     else
                     {
@@ -716,6 +718,28 @@ public static class ChunkMeshGeneratorThreaded
 
             int firstVertex = mesh.VertexCount;
             Block block = GetBlockInfo(blockId);
+            BlockModel model = block?.Models?.Resolve(state);
+            if (model != null)
+            {
+                foreach (var face in model.faces)
+                {
+                    Vector3Int dir = face.normal;
+                    if (face.onBoundary && !ShouldRenderGreedyFace(getBlock(x + dir.x, y + dir.y, z + dir.z), false, 1))
+                        continue;
+                    byte light = SampleCustomFaceLight(getSkyLight, getBlockLight, x, y, z, dir);
+                    int start = mesh.VertexCount;
+                    for (int i = 0; i < 4; i++)
+                        mesh.AddVertex((Vector3)localPos + face.positions[i], face.packedNormal, face.packedUvs[i], face.tile, light);
+                    mesh.triangles.Add(start);
+                    mesh.triangles.Add(start + 1);
+                    mesh.triangles.Add(start + 2);
+                    mesh.triangles.Add(start + 2);
+                    mesh.triangles.Add(start + 1);
+                    mesh.triangles.Add(start + 3);
+                }
+                mesh.RecordBlockVertices(x, y, z, firstVertex);
+                continue;
+            }
             if (block != null && block.shapeIndex == (int)BlockShapes.Triangle)
             {
                 AddTrianglePrismMesh(getBlock, getState, getSkyLight, getBlockLight, x, y, z, blockId, state, mesh);
