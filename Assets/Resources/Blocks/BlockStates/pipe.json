@@ -1,0 +1,53 @@
+{
+	"textures": {
+		"metal": 12
+	},
+	"multipart": [
+		{
+			"apply": {
+				"model": "pipe"
+			}
+		},
+		{
+			"when": { "north": true },
+			"apply": {
+				"model": "pipe_connection"
+			}
+		},
+		{
+			"when": { "east": true },
+			"apply": {
+				"model": "pipe_connection",
+				"y": 90
+			}
+		},
+		{
+			"when": { "south": true },
+			"apply": {
+				"model": "pipe_connection",
+				"y": 180
+			}
+		},
+		{
+			"when": { "west": true },
+			"apply": {
+				"model": "pipe_connection",
+				"y": 270
+			}
+		},
+		{
+			"when": { "up": true },
+			"apply": {
+				"model": "pipe_connection",
+				"x": 270
+			}
+		},
+		{
+			"when": { "down": true },
+			"apply": {
+				"model": "pipe_connection",
+				"x": 90
+			}
+		}
+	]
+}

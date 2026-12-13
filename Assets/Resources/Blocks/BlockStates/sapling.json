@@ -1,0 +1,6 @@
+{
+	"textures": { "0": 48, "1": 6 },
+	"variants": {
+		"": { "model": "small_tree" }
+	}
+}

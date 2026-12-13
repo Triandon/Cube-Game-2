@@ -19,6 +19,33 @@ namespace Core.Block
             public readonly uint[] packedUvs = new uint[4];
             public readonly uint packedNormal;
 
+            internal Face(Face source, Rotation rotation, bool uvLock)
+            {
+                normal = Vector3Int.RoundToInt(rotation.Apply(source.normal, 0));
+                packedNormal = MeshUtilityCustom.ChunkVertex.PackNormal(normal);
+                tile = source.tile;
+                // A quarter turn about the block center maps boundary planes to boundary planes.
+                onBoundary = source.onBoundary;
+                var from = VoxelData.GetFaceVertices(source.normal);
+                var to = VoxelData.GetFaceVertices(normal);
+                var fromUv = source.normal.y == 0 ? SideCorners : CapCorners;
+                var toUv = normal.y == 0 ? SideCorners : CapCorners;
+                for (int i = 0; i < 4; i++)
+                {
+                    positions[i] = rotation.Apply(source.positions[i], 1);
+                    int uvIndex = i;
+                    if (uvLock)
+                    {
+                        // Keep the authored UV rectangle and face rotation in the destination
+                        // face's standard orientation, including transitions between caps and sides.
+                        int dest = Array.IndexOf(to, rotation.Apply(from[i], 1));
+                        uvIndex = Array.IndexOf(fromUv, toUv[dest]);
+                    }
+                    uvs[i] = source.uvs[uvIndex];
+                    packedUvs[i] = source.packedUvs[uvIndex];
+                }
+            }
+            
             internal Face(Vector3 min, Vector3 max, Vector3Int normal, int tile, float[] uv, int rotation)
             {
                 this.normal = normal;
@@ -51,6 +78,49 @@ namespace Core.Block
         {
             this.faces = faces.ToArray();
             this.boxes = boxes.ToArray();
+        }
+        
+        internal readonly struct Rotation
+        {
+            private readonly int x, y, z;
+
+            public Rotation(int x, int y, int z)
+            {
+                this.x = x;
+                this.y = y;
+                this.z = z;
+            }
+
+            // Exact quarter turns, X then Y then Z. Use extent 1 for points and 0 for normals.
+            public Vector3 Apply(Vector3 v, float extent)
+            {
+                for (int i = 0; i < x; i += 90) v = new Vector3(v.x, extent - v.z, v.y);
+                for (int i = 0; i < y; i += 90) v = new Vector3(v.z, v.y, extent - v.x);
+                for (int i = 0; i < z; i += 90) v = new Vector3(extent - v.y, v.x, v.z);
+                return v;
+            }
+        }
+
+        internal BlockModel Rotate(int x, int y, int z, bool uvLock)
+        {
+            if (x == 0 && y == 0 && z == 0)
+                return this;
+
+            var rotation = new Rotation(x, y, z);
+            var rotatedFaces = new List<Face>(faces.Length);
+            foreach (var face in faces)
+                rotatedFaces.Add(new Face(face, rotation, uvLock));
+
+            var rotatedBoxes = new List<Bounds>(boxes.Length);
+            foreach (var box in boxes)
+            {
+                Vector3 a = rotation.Apply(box.min, 1);
+                Vector3 b = rotation.Apply(box.max, 1);
+                var bounds = new Bounds();
+                bounds.SetMinMax(Vector3.Min(a, b), Vector3.Max(a, b));
+                rotatedBoxes.Add(bounds);
+            }
+            return new BlockModel(rotatedFaces, rotatedBoxes);
         }
 
         // JsonUtility maps these fields directly onto Blockbench's Java block-model export.

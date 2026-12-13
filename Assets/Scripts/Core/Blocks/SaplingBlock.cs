@@ -6,7 +6,7 @@ namespace Core.Blocks
     {
         public SaplingBlock(byte id) : base(id, "SaplingBlock", MaterialDatabase.Wood, 2, 6, 6)
         {
-            SetModel(new BlockModelSet("small_tree", ("0",48), ("1", 6)));
+            SetBlockStateModel("sapling");
         }
     }
 }

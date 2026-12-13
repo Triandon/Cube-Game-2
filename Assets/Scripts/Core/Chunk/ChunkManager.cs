@@ -946,13 +946,32 @@ namespace Core
             Destroy(chunk.blockEntityParent.gameObject);
             chunk.blockEntityParent = null;
         }
-        
+
         public bool SetBlockState(
             Vector3Int worldPos,
             string stateName,
             string value)
         {
             if (string.IsNullOrEmpty(stateName))
+                return false;
+
+            return ChangeBlockState(worldPos, stateName, value, null);
+        }
+
+        public bool UpdateBlockStates(Vector3Int worldPos, Action<BlockStateContainer> update)
+        {
+            if (update == null) 
+                throw new ArgumentNullException(nameof(update));
+            
+            return ChangeBlockState(worldPos, null, null, update);
+        }
+        
+        public bool ChangeBlockState(
+            Vector3Int worldPos,
+            string stateName,
+            string value, Action<BlockStateContainer> update)
+        {
+            if (update == null && string.IsNullOrEmpty(stateName))
                 return false;
             
             Chunk chunk = GetChunkFromWorldPos(worldPos);
@@ -992,18 +1011,17 @@ namespace Core
             {
                 state = block.CreateDefaultState();
             }
-
-            bool alreadyHasState = state.HasState(stateName);
-            string previousValue = state.GetState(stateName);
             
-            // Avoid unnecessary saving and mesh rebuilding.
-            if (alreadyHasState && previousValue == value)
+            if (update == null && state.HasState(stateName) && state.GetState(stateName) == value)
                 return false;
 
-            // A meshing job may still be reading the previous model variant from its snapshot.
-            if (block.Models != null)
+            // A meshing job may still be reading the previous state from its snapshot.
+            if (block.Models != null || update != null)
                 state = state.Copy();
-            state.SetState(stateName, value);
+            if (update != null)
+                update(state);
+            else
+                state.SetState(stateName, value);
             
             // Store the block again with the same ID and updated state.
             // SetBlockLocal also:
@@ -1186,7 +1204,8 @@ namespace Core
             if (models != null)
             {
                 var model = models.Resolve(chunk.states[ArrayIndexing.ToIndex(local.x, local.y, local.z)]);
-                return model == null || model.Contains(localPoint);
+                // Multipart additions are visual only. Keep legacy bounds without a base variant.
+                if (model != null) return model.Contains(localPoint);
             }
 
             if (!TryGetBlockCollisionBounds(chunk, local, out Vector3 min, out Vector3 max))

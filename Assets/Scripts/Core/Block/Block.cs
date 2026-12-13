@@ -31,9 +31,9 @@ namespace Core.Block
         
         public BlockModelSet Models { get; private set; }
 
-        public void SetModel(BlockModelSet models)
+        public void SetBlockStateModel(string name)
         {
-            Models = models ?? throw new ArgumentNullException(nameof(models));
+            Models = new BlockModelSet(name);
             isTransparent = true;
         }
         

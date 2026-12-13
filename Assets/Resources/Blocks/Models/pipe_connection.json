@@ -1,0 +1,15 @@
+{
+	"elements": [
+		{
+			"from": [5, 5, 12],
+			"to": [11, 11, 16],
+			"faces": {
+				"east":  { "texture": "#metal" },
+				"south": { "texture": "#metal" },
+				"west":  { "texture": "#metal" },
+				"up":    { "texture": "#metal" },
+				"down":  { "texture": "#metal" }
+			}
+		}
+	]
+}

@@ -687,6 +687,30 @@ public static class ChunkMeshGeneratorThreaded
 
         return atlasIndex;
     }
+    
+    private static void AppendModel(BlockModel model, Vector3Int localPos, MeshData mesh,
+        Func<int, int, int, byte> getBlock, Func<int, int, int, byte> getSkyLight,
+        Func<int, int, int, byte> getBlockLight)
+    {
+        if (model == null) return;
+        int x = localPos.x, y = localPos.y, z = localPos.z;
+        foreach (var face in model.faces)
+        {
+            Vector3Int dir = face.normal;
+            if (face.onBoundary && !ShouldRenderGreedyFace(getBlock(x + dir.x, y + dir.y, z + dir.z), false, 1))
+                continue;
+            byte light = SampleCustomFaceLight(getSkyLight, getBlockLight, x, y, z, dir);
+            int start = mesh.VertexCount;
+            for (int i = 0; i < 4; i++)
+                mesh.AddVertex((Vector3)localPos + face.positions[i], face.packedNormal, face.packedUvs[i], face.tile, light);
+            mesh.triangles.Add(start);
+            mesh.triangles.Add(start + 1);
+            mesh.triangles.Add(start + 2);
+            mesh.triangles.Add(start + 2);
+            mesh.triangles.Add(start + 1);
+            mesh.triangles.Add(start + 3);
+        }
+    }
 
     private static void AppendStateDrivenMeshes(
         Func<int, int, int, byte> getBlock,
@@ -718,25 +742,14 @@ public static class ChunkMeshGeneratorThreaded
 
             int firstVertex = mesh.VertexCount;
             Block block = GetBlockInfo(blockId);
-            BlockModel model = block?.Models?.Resolve(state);
-            if (model != null)
+            var models = block?.Models;
+            if (models != null)
             {
-                foreach (var face in model.faces)
-                {
-                    Vector3Int dir = face.normal;
-                    if (face.onBoundary && !ShouldRenderGreedyFace(getBlock(x + dir.x, y + dir.y, z + dir.z), false, 1))
-                        continue;
-                    byte light = SampleCustomFaceLight(getSkyLight, getBlockLight, x, y, z, dir);
-                    int start = mesh.VertexCount;
-                    for (int i = 0; i < 4; i++)
-                        mesh.AddVertex((Vector3)localPos + face.positions[i], face.packedNormal, face.packedUvs[i], face.tile, light);
-                    mesh.triangles.Add(start);
-                    mesh.triangles.Add(start + 1);
-                    mesh.triangles.Add(start + 2);
-                    mesh.triangles.Add(start + 2);
-                    mesh.triangles.Add(start + 1);
-                    mesh.triangles.Add(start + 3);
-                }
+                AppendModel(models.Resolve(state), localPos, mesh, getBlock, getSkyLight, getBlockLight);
+                for (int part = 0; part < models.PartCount; part++)
+                    AppendModel(models.ResolvePart(part, state), localPos, mesh, getBlock, getSkyLight, getBlockLight);
+                // A valid rule set can deliberately emit zero faces. Never fall back to a cube.
+                
                 mesh.RecordBlockVertices(x, y, z, firstVertex);
                 continue;
             }
