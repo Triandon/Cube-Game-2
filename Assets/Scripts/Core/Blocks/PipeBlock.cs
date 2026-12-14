@@ -1,5 +1,6 @@
 using Core.Block;
 using Core.Item;
+using Core.TileEntities;
 using Player;
 using UnityEngine;
 
@@ -8,7 +9,16 @@ namespace Core.Blocks
     public class PipeBlock : Block.Block
     {
         
-        private static readonly string[] Directions = { "north", "east", "south", "west", "up", "down" };
+        // Keep the same order as the preset bits. The unrotated connector extends along +Z.
+        private static readonly (string Key, Vector3Int Offset, string Opposite)[] Directions =
+        {
+            ("north", Vector3Int.forward, "south"),
+            ("east",  Vector3Int.right,   "west"),
+            ("south", Vector3Int.back,    "north"),
+            ("west",  Vector3Int.left,    "east"),
+            ("up",    Vector3Int.up,      "down"),
+            ("down",  Vector3Int.down,    "up")
+        };
         private const int North = 1, East = 2, South = 4, West = 8, Up = 16, Down = 32;
         private static readonly int[] Presets =
         {
@@ -28,9 +38,20 @@ namespace Core.Blocks
                 With(BlockStateKeys.DirectionalFacing, DirectionalFacing.North));
         }
 
+        public override bool HasTileEntity => true;
+        public override TileEntity CreateTileEntity()
+        {
+            return new PipeTile();
+        }
+
         public override BlockStateContainer GetStateForPlacement(BlockPlacementContext context)
         {
-            return CreateDefaultState().With(BlockStateKeys.DirectionalFacing,
+            // Writing the same ID keeps the existing tile, so OnLoad won't run again.
+            BlockStateContainer state = null;
+            if (World.Instance != null && World.Instance.TryGetComponent(out ChunkManager manager))
+                state = manager.GetTileEntity<PipeTile>(context.Pos)?.State?.Copy();
+            
+            return (state ?? CreateDefaultState()).With(BlockStateKeys.DirectionalFacing,
                 GetHorizontalFacingTowardPlayer(context.Player));
         }
 
@@ -42,22 +63,37 @@ namespace Core.Blocks
                 : ItemStack.Empty;
 
             if (heldStack != null && !heldStack.IsEmpty) return false;
+            
+            int connected = 0;
+            for (int i = 0; i < Directions.Length; i++)
+                if (cm.GetBlockAtWorldPos(position + Directions[i].Offset) == id)
+                    connected |= 1 << i;
 
-            cm.UpdateBlockStates(position, CycleConnections);
-
+            cm.UpdateBlockStates(position, current => CycleConnections(current, connected));
+            
             return true;
         }
         
-        private static void CycleConnections(BlockStateContainer state)
+        private static void CycleConnections(BlockStateContainer state, int connected)
         {
             int current = 0;
             for (int i = 0; i < Directions.Length; i++)
-                if (state.GetState(Directions[i]) == "true")
+                if (state.GetState(Directions[i].Key) == "true")
                     current |= 1 << i;
 
-            int next = Presets[(System.Array.IndexOf(Presets, current) + 1) % Presets.Length];
+            // Skip presets that would break a live link. Wrap back to just the real connections.
+            int next = connected;
+            for (int i = System.Array.IndexOf(Presets, current) + 1; i < Presets.Length; i++)
+            {
+                if ((Presets[i] & connected) != connected)
+                    continue;
+
+                next = Presets[i];
+                break;
+            }
+            
             for (int i = 0; i < Directions.Length; i++)
-                state.SetState(Directions[i], (next & (1 << i)) != 0 ? "true" : "false");
+                state.SetState(Directions[i].Key, (next & (1 << i)) != 0 ? "true" : "false");
         }
     }
 }

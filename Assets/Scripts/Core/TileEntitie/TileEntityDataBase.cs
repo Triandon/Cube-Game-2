@@ -7,6 +7,7 @@ namespace Core.TileEntities
         public static readonly TileEntityType<SapplingTile> SapplingTile;
         public static readonly TileEntityType<Chest2Tile> Chest2;
         public static readonly TileEntityType<TreeTrunkTile> TreeTunkTile;
+        public static readonly TileEntityType<PipeTile> PipeTile;
 
         static TileEntityDataBase()
         {
@@ -18,6 +19,9 @@ namespace Core.TileEntities
 
             TreeTunkTile = TileEntityRegistry.Register(
                 "tree_trunk", () => new TreeTrunkTile(), BlockDataBase.TreeTrunk);
+            
+            PipeTile = TileEntityRegistry.Register(
+                "pipe", () => new PipeTile(), BlockDataBase.PipeBlock);
         }
         
         public static void Init() { }
