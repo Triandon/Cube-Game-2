@@ -535,7 +535,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 'Version nr: TestBuild21
+  m_text: 'Version nr: TestBuild22
 
 
 '
@@ -7008,6 +7008,7 @@ MonoBehaviour:
   maximumEstimatedGraceSeconds: 10
   workerBacklogPerThread: 2
   visualChunksPerFrame: 4
+  geometrySettings: {fileID: 11400000, guid: 9d49623a0005ef64aa931dd9fc7677c0, type: 2}
   pageVertexCapacity: 2097152
   pageIndexCapacity: 8388608
   pageCommandCapacity: 4096

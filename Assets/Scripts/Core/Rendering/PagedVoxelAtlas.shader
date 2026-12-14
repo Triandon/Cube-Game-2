@@ -42,6 +42,9 @@ Shader "Custom/PagedVoxelAtlas"
             float _GroundAmbient;
             float _TopAmbient;
 
+            // Matches MeshUtilityCustom.ChunkVertex.CoordinateScale.
+            static const float CoordinateScale = 1000.0;
+            
             struct PackedChunkVertex
             {
                 uint positionXY;
@@ -93,7 +96,7 @@ Shader "Custom/PagedVoxelAtlas"
                 uint positionX = vertex.positionXY & 0xffffu;
                 uint positionY = vertex.positionXY >> 16;
                 uint positionZ = vertex.positionZLightTile & 0xffffu;
-                float3 positionWS = float3(positionX, positionY, positionZ) / 100.0 + chunk.origin.xyz;
+                float3 positionWS = float3(positionX, positionY, positionZ) / CoordinateScale + chunk.origin.xyz;
 
                 v2f output;
                 output.posCS = mul(UNITY_MATRIX_VP, float4(positionWS, 1.0));
@@ -102,7 +105,7 @@ Shader "Custom/PagedVoxelAtlas"
 
                 uint packedU = vertex.uv & 0xffffu;
                 uint packedV = vertex.uv >> 16;
-                output.uvLocal = float2(packedU, packedV) / 100.0;
+                output.uvLocal = float2(packedU, packedV) / CoordinateScale;
 
                 float tileSize = 1.0 / _AtlasTiles;
                 float tileIndex = (float)(vertex.positionZLightTile >> 24);

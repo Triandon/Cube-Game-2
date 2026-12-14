@@ -7,7 +7,7 @@ namespace Core.Blocks
     {
         public CornerRampBlock(byte id, string name, MaterialProperties material, int top, int side, int bottom, int front = -1) : base(id, name, material, top, side, bottom, front)
         {
-            shapeIndex = (int)BlockShapes.CornerTriangle;
+            SetShape(BlockShapes.CornerRamp);
             AddState(BlockStateKeys.DirectionalFacing, DirectionalFacing.North);
         }
         

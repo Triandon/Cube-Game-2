@@ -6,6 +6,7 @@ using System.Linq;
 using Core.Block;
 using Core.Block.TileEntities;
 using Core.Rendering;
+using Core.Shapes;
 using Core.TileEntities;
 using Misc.InventoryHolders;
 using UnityEngine;
@@ -34,6 +35,11 @@ namespace Core
         public int visualChunksPerFrame = 4;
 
         private FrameWorkBudget frameWorkBudget;
+        
+        [SerializeField] private GeometrySettings geometrySettings;
+        private ShapeRegistry shapeRegistry;
+        private bool exportGeometryReport;
+        private bool shuttingDown;
 
         private ThreadedChunkWorker threadedWorker;
         private readonly Dictionary<Vector3Int, int> requestedMeshRevisions = new Dictionary<Vector3Int, int>();
@@ -101,6 +107,9 @@ namespace Core
             tickCaller = World.Instance != null ? World.Instance.GetTickCaller() : null;
             
             BlockRegistry.BuildThreadLookup();
+            var options = geometrySettings != null ? geometrySettings.options : new GeometryOptions();
+            shapeRegistry = ShapeRegistry.StartSession(options, Time.realtimeSinceStartup);
+            exportGeometryReport = gameObject.scene.name == "SampleScene";
             lightWorld = new ChunkLightWorld(this);
             lightPropagator = new LightPropagator(lightWorld);
 
@@ -128,6 +137,7 @@ namespace Core
         // Update is called once per frame
         void Update()
         {
+            shapeRegistry?.Tick(Time.realtimeSinceStartup);
             UpdateFrameWorkBudget();
             visualChunksPerFrame = 0;
 
@@ -165,6 +175,8 @@ namespace Core
 
         private void OnDestroy()
         {
+            if (shuttingDown) return;
+            shuttingDown = true;
             foreach (Chunk chunk in chunks.Values)
             {
                 tickCaller?.UnregisterChunk(chunk);
@@ -186,6 +198,7 @@ namespace Core
                     Debug.LogWarning($"Error stopping threadedWorker: {e}");
                 }
             }
+            shapeRegistry?.EndSession(exportGeometryReport);
         }
 
         private void OnApplicationQuit()
@@ -1320,7 +1333,12 @@ namespace Core
             bool hasCollisionState = state != null &&
                                      (state.HasState(BlockStateKeys.HeightState) ||
                                       state.HasState(BlockStateKeys.WidthState));
-            bool hasNonCubeShape = block.shapeIndex != (int)BlockShapes.Cube || block.isCentered;
+            // Cuboid render presets previously used the default cube ID. Preserve the
+            // same state-based collision decision for these transparent blocks.
+            bool stateSized = block.Shape == BlockShapes.Cube || block.Shape == BlockShapes.Slab ||
+                              block.Shape == BlockShapes.Scaffolding || block.Shape == BlockShapes.Pole ||
+                              block.Shape == BlockShapes.Cuboid;
+            bool hasNonCubeShape = !stateSized || block.isCentered;
 
             return hasCollisionState || hasNonCubeShape;
         }

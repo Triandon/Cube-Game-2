@@ -1,3 +1,4 @@
+using System.Globalization;
 using Core.Block;
 using UnityEngine;
 
@@ -8,8 +9,28 @@ public class ScaffoldingBlock : Block
     
     public ScaffoldingBlock(byte id, string name, MaterialProperties material, int top, int side, int bottom, int front = -1) : base(id, name, material, top, side, bottom, front)
     {
+        SetShape(BlockShapes.Scaffolding);
         isTransparent = true;
         isStrechy = true;
+        SetDefaultState(new BlockStateContainer().With(BlockStateKeys.HeightState,
+                "1").
+            With(BlockStateKeys.DirectionalFacing, DirectionalFacing.Up));
+    }
+
+    public override BlockStateContainer GetStateForPlacement(BlockPlacementContext context)
+    {
+        string facing = context.PlacementFace == Vector3Int.down
+            ? DirectionalFacing.Down
+            : DirectionalFacing.Up;
+
+        if (PlaceVertical && context.Player != null)
+            facing = GetHorizontalFacingTowardPlayer(context.Player);
+
+        string height = PlacementHeight.ToString("0.###", CultureInfo.InvariantCulture);
+
+        return new BlockStateContainer()
+            .With(BlockStateKeys.HeightState, height)
+            .With(BlockStateKeys.DirectionalFacing, facing);
     }
 
     public static void SetPlacementHeight(float height)
@@ -20,28 +41,5 @@ public class ScaffoldingBlock : Block
     public static void SetPlacementMode(bool placementMode)
     {
         PlaceVertical = placementMode;
-    }
-
-    public override void OnPlaced(Vector3Int position, BlockStateContainer state, Transform player, Vector3Int? placementFace)
-    {
-        base.OnPlaced(position, state, player, placementFace);
-        
-        if (state == null)
-            return;
-
-        string directionalFacing = placementFace == Vector3Int.down ? "down" : "up";
-
-        if (PlaceVertical && player != null)
-        {
-            Vector3 forward = -player.transform.forward;
-            
-            if (Mathf.Abs(forward.x) > Mathf.Abs(forward.z))
-                directionalFacing = forward.x > 0 ? "east" : "west";
-            else
-                directionalFacing = forward.z > 0 ? "north" : "south";
-        }
-        
-        state.SetState(BlockStateKeys.DirectionalFacing, directionalFacing);
-        state.SetState(BlockStateKeys.HeightState, PlacementHeight.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture));
     }
 }

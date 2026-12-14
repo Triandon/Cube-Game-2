@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Core.Shapes.Data;
 using UnityEngine;
 
 public static class MeshUtilityCustom
@@ -13,7 +14,7 @@ public static class MeshUtilityCustom
         public uint uv;
         public uint normal;
 
-        private const float CoordinateScale = 100f;
+        public const int CoordinateScale = 1000;
         private const float InverseCoordinateScale = 1f / CoordinateScale;
         
         public byte CrackStage
@@ -35,6 +36,14 @@ public static class MeshUtilityCustom
             this.normal = normal;
         }
         
+        internal ChunkVertex(BakedVertex vertex, uint offsetXY, uint offsetZLightTile, uint packedNormal)
+        {
+            positionXY = vertex.XY + offsetXY;
+            positionZLightTile = vertex.Z + offsetZLightTile;
+            uv = vertex.PackedUV;
+            normal = packedNormal;
+        }
+        
         public Vector3 Position => new Vector3(
             (positionXY & 0xffffu) * InverseCoordinateScale,
             (positionXY >> 16) * InverseCoordinateScale,
@@ -45,7 +54,7 @@ public static class MeshUtilityCustom
             return PackCoordinate(u) | (PackCoordinate(v) << 16);
         }
 
-        private static uint PackCoordinate(float value)
+        internal static uint PackCoordinate(float value)
         {
             return (uint)Mathf.Clamp(Mathf.RoundToInt(value * CoordinateScale), 0, ushort.MaxValue);
         }

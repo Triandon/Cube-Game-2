@@ -13,6 +13,7 @@ namespace Core.Blocks
 
         public PoleBlock(byte id, string name, MaterialProperties material, int top, int side, int bottom, int front = -1) : base(id, name, material,top, side, bottom, front)
         {
+            SetShape(BlockShapes.Pole);
             isTransparent = true;
             isStrechy = true;
             AddState(BlockStateKeys.DirectionalFacing, DirectionalFacing.Up);

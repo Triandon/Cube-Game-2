@@ -11,6 +11,7 @@ public class SlabBlock : Block
     
     public SlabBlock(byte id, string name, MaterialProperties material,int top, int side, int bottom, int front = -1) : base(id, name, material,top, side, bottom, front)
     {
+        SetShape(BlockShapes.Slab);
         slabHeight = 0.5f;
         isTransparent = true;
         SetDefaultState(new BlockStateContainer().With(BlockStateKeys.HeightState,

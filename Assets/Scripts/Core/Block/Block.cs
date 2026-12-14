@@ -28,6 +28,13 @@ namespace Core.Block
         public bool isStrechy = false;
         public bool isCentered = false;
         public int shapeIndex = (int)BlockShapes.Cube;
+
+        public BlockShapes Shape => (BlockShapes)shapeIndex;
+
+        public void SetShape(BlockShapes shape)
+        {
+            shapeIndex = (int)shape;
+        }
         
         public BlockModelSet Models { get; private set; }
 

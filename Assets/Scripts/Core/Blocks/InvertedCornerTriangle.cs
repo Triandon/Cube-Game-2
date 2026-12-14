@@ -7,7 +7,7 @@ namespace Core.Blocks
     {
         public InvertedCornerTriangle(byte id, string name, MaterialProperties material, int top, int side, int bottom, int front = -1) : base(id, name, material, top, side, bottom, front)
         {
-            shapeIndex = (int)BlockShapes.InvertedCornerTriangle;
+            SetShape(BlockShapes.InvertedCornerRamp);
             AddState(BlockStateKeys.DirectionalFacing, DirectionalFacing.North);
         }
         
