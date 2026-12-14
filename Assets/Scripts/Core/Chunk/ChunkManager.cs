@@ -828,11 +828,6 @@ namespace Core
                 RemoveBlockEntityAtWorldPos(worldPos);
             }
             
-            if (block is Blocks.PipeBlock pipe)
-                pipe.UpdateConnections(this, worldPos, state);
-            else if (oldBlock is Blocks.PipeBlock removedPipe)
-                removedPipe.UpdateConnections(this, worldPos, null);
-
             // Sets block at the local chunk
             chunk.SetBlockLocal(local, id, state);
             if (id != 0 && block != null)

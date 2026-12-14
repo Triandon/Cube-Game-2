@@ -1,5 +1,6 @@
 using Core.Block;
 using Core.Item;
+using Core.TileEntities;
 using Player;
 using UnityEngine;
 
@@ -37,24 +38,39 @@ namespace Core.Blocks
                 With(BlockStateKeys.DirectionalFacing, DirectionalFacing.North));
         }
 
+        public override bool HasTileEntity => true;
+        public override TileEntity CreateTileEntity() => new PipeTile();
+
         public override BlockStateContainer GetStateForPlacement(BlockPlacementContext context)
         {
-            return CreateDefaultState().With(BlockStateKeys.DirectionalFacing,
+            // Writing the same ID keeps the existing tile, so OnLoad won't run again.
+            BlockStateContainer state = null;
+            if (World.Instance != null && World.Instance.TryGetComponent(out ChunkManager manager))
+                state = manager.GetTileEntity<PipeTile>(context.Pos)?.State?.Copy();
+
+            return (state ?? CreateDefaultState()).With(BlockStateKeys.DirectionalFacing,
                 GetHorizontalFacingTowardPlayer(context.Player));
         }
 
-        // The new state is still private to placement. Existing pipes may be in a worker's
-        // mesh snapshot, so update their facing side through the world's copy-on-write API.
-        internal void UpdateConnections(ChunkManager world, Vector3Int position, BlockStateContainer placedState)
+        private sealed class PipeTile : TileEntity
         {
-            foreach (var direction in Directions)
-            {
-                Vector3Int neighbor = position + direction.Offset;
-                if (world.GetBlockAtWorldPos(neighbor) != id)
-                    continue;
+            public override void OnLoad() => UpdateConnections(true);
 
-                placedState?.SetState(direction.Key, "true");
-                world.SetBlockState(neighbor, direction.Opposite, placedState != null ? "true" : "false");
+            // Chunk unload must leave the neighbouring pipes connected.
+            public override void OnBlockRemoved() => UpdateConnections(false);
+
+            private void UpdateConnections(bool connecting)
+            {
+                foreach (var direction in Directions)
+                {
+                    Vector3Int neighbor = Position + direction.Offset;
+                    if (World.GetBlockAtWorldPos(neighbor) != BlockId)
+                        continue;
+
+                    if (connecting)
+                        World.SetBlockState(Position, direction.Key, "true");
+                    World.SetBlockState(neighbor, direction.Opposite, connecting ? "true" : "false");
+                }
             }
         }
 
