@@ -291,10 +291,14 @@ namespace Core
             {
                 if (res.isAllAir)
                 {
-                    RecordSkyOcclusion(res.coord, res.blocks, true);
+                    // Already confirmed empty, skip scanning all blocks
+                    RecordSkyOcclusion(res.coord, null, true);
+
                     knownAllAirChunks.Add(res.coord);
+
                     if (res.needsSaveUpdate)
                         pendingEmptyChunkUdates.Add(res.coord);
+
                     pendingRequests.Remove(res.coord);
                     return;
                 }
@@ -1642,7 +1646,12 @@ namespace Core
                     continue;
 
                 lightPropagator.PropagateExistingSkyLight(GetSkyPropagationSeeds(chunk));
-                lightPropagator.PropagateExistingBlockLight(GetBlockPropagationSeeds(chunk));
+                // Only propagate block light if light sources exist
+                if (lightPropagator.HasBlockLightSources)
+                {
+                    lightPropagator.PropagateExistingBlockLight(
+                        GetBlockPropagationSeeds(chunk));
+                }
                 EnqueueChangedLightMeshes();
                 visualChunksPerFrame++;
             }
@@ -2071,6 +2080,7 @@ namespace Core
             int worstIndex = 0;
 
             List<Vector3Int> toRemove = null;
+            Vector3 playerPos = player.position;
 
             foreach (var coord in generationQue)
             {
@@ -2081,9 +2091,9 @@ namespace Core
                     continue;
                 }
                 
-                float dx = player.position.x - coord.x * Chunk.CHUNK_SIZE;
-                float dy = player.position.y - coord.y * Chunk.CHUNK_SIZE;
-                float dz = player.position.z - coord.z * Chunk.CHUNK_SIZE;
+                float dx = playerPos.x - coord.x * Chunk.CHUNK_SIZE;
+                float dy = playerPos.y - coord.y * Chunk.CHUNK_SIZE;
+                float dz = playerPos.z - coord.z * Chunk.CHUNK_SIZE;
                 float sqrDistance = dx * dx + dy * dy + dz * dz;
 
                 InsertCandidate(coord, sqrDistance, bestCoords, bestDistances, ref count, ref worstIndex);
@@ -2105,16 +2115,16 @@ namespace Core
             
             result.Sort((a, b) =>
             {
-                float adx = player.position.x - a.x * Chunk.CHUNK_SIZE;
-                float ady = player.position.y - a.y * Chunk.CHUNK_SIZE;
-                float adz = player.position.z - a.z * Chunk.CHUNK_SIZE;
+                float adx = playerPos.x - a.x * Chunk.CHUNK_SIZE;
+                float ady = playerPos.y - a.y * Chunk.CHUNK_SIZE;
+                float adz = playerPos.z - a.z * Chunk.CHUNK_SIZE;
                 float aSqr = adx * adx + ady * ady + adz * adz;
-
-                float bdx = player.position.x - b.x * Chunk.CHUNK_SIZE;
-                float bdy = player.position.y - b.y * Chunk.CHUNK_SIZE;
-                float bdz = player.position.z - b.z * Chunk.CHUNK_SIZE;
+            
+                float bdx = playerPos.x - b.x * Chunk.CHUNK_SIZE;
+                float bdy = playerPos.y - b.y * Chunk.CHUNK_SIZE;
+                float bdz = playerPos.z - b.z * Chunk.CHUNK_SIZE;
                 float bSqr = bdx * bdx + bdy * bdy + bdz * bdz;
-
+            
                 return aSqr.CompareTo(bSqr);
             });
 
@@ -2132,6 +2142,7 @@ namespace Core
             int worstIndex = 0;
 
             List<Chunk> toRemove = null;
+            Vector3 playerPos = player.position;
 
             foreach (var chunk in meshQue)
             {
@@ -2147,9 +2158,9 @@ namespace Core
                 if (meshRebuildsInFlight.ContainsKey(chunk.coord))
                     continue;
 
-                float dx = player.position.x - chunk.coord.x * Chunk.CHUNK_SIZE;
-                float dy = player.position.y - chunk.coord.y * Chunk.CHUNK_SIZE;
-                float dz = player.position.z - chunk.coord.z * Chunk.CHUNK_SIZE;
+                float dx = playerPos.x - chunk.coord.x * Chunk.CHUNK_SIZE;
+                float dy = playerPos.y - chunk.coord.y * Chunk.CHUNK_SIZE;
+                float dz = playerPos.z - chunk.coord.z * Chunk.CHUNK_SIZE;
                 float sqrDistance = dx * dx + dy * dy + dz * dz;
 
                 InsertCandidate(chunk, sqrDistance, bestChunks, bestDistances, ref count, ref worstIndex);
@@ -2167,14 +2178,14 @@ namespace Core
 
             result.Sort((a, b) =>
             {
-                float adx = player.position.x - a.coord.x * Chunk.CHUNK_SIZE;
-                float ady = player.position.y - a.coord.y * Chunk.CHUNK_SIZE;
-                float adz = player.position.z - a.coord.z * Chunk.CHUNK_SIZE;
+                float adx = playerPos.x - a.coord.x * Chunk.CHUNK_SIZE;
+                float ady = playerPos.y - a.coord.y * Chunk.CHUNK_SIZE;
+                float adz = playerPos.z - a.coord.z * Chunk.CHUNK_SIZE;
                 float aSqr = adx * adx + ady * ady + adz * adz;
 
-                float bdx = player.position.x - b.coord.x * Chunk.CHUNK_SIZE;
-                float bdy = player.position.y - b.coord.y * Chunk.CHUNK_SIZE;
-                float bdz = player.position.z - b.coord.z * Chunk.CHUNK_SIZE;
+                float bdx = playerPos.x - b.coord.x * Chunk.CHUNK_SIZE;
+                float bdy = playerPos.y - b.coord.y * Chunk.CHUNK_SIZE;
+                float bdz = playerPos.z - b.coord.z * Chunk.CHUNK_SIZE;
                 float bSqr = bdx * bdx + bdy * bdy + bdz * bdz;
 
                 return aSqr.CompareTo(bSqr);

@@ -3,6 +3,7 @@ using Core.Block;
 using UnityEngine;
 using System;
 using System.Collections.Generic;
+using System.IO;
 
 public static class ThreadedChunkProcessor
 {
@@ -17,7 +18,10 @@ public static class ThreadedChunkProcessor
         Dictionary<int, int> loadedBlockDamage = null;
         bool needsSaveUpdate = false;
             
-        if (req.allowDiskLoad && req.blocks == null && !string.IsNullOrEmpty(req.chunkSavePath))
+        if (req.allowDiskLoad &&
+            req.blocks == null &&
+            !string.IsNullOrEmpty(req.chunkSavePath) &&
+            File.Exists(req.chunkSavePath))
         {
             Chunk savedChunk = new Chunk(coord);
             if (WorldSaveSystem.LoadChunk(req.chunkSavePath, coord, savedChunk))
