@@ -1,9 +1,24 @@
+using Core.NetworkManagment.Fluids;
 using UnityEngine;
 
 namespace Core.TileEntities
 {
     public class PipeTile : TileEntity
     {
+        public FluidNetwork Network;
+
+        public int Capacity = 250; //change it later
+
+        public float FillRatio =>
+            Network?.FillRatio ?? 0f;
+
+        public float FluidAmount =>
+            Capacity * FillRatio;
+
+        public FluidType Fluid =>
+            Network?.Fluid ?? FluidType.None;
+        
+        
         private static readonly (string Key, Vector3Int Offset, string Opposite)[] Directions =
         {
             ("north", Vector3Int.forward, "south"),
