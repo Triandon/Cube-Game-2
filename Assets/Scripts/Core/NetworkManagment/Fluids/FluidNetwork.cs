@@ -3,12 +3,22 @@ using Core.TileEntities;
 
 namespace Core.NetworkManagment.Fluids
 {
-    public class FluidNetwork
+    public sealed class FluidNetwork
     {
-        public int NetworkId;
+        public int NetworkId { get; }
 
-        public HashSet<PipeTile> Pipes = new();
-        //public HashSet<FluidPorts> Ports = new();
+        public readonly List<PipeTile> pipes = new();
+        public readonly List<FluidPort> ports = new();
+
+        public IReadOnlyList<PipeTile> Pipes => pipes;
+        public IReadOnlyList<FluidPort> Ports => ports;
+
+        private long totalHeight;
+        public float Height => pipes.Count == 0 ? 0 : (float)totalHeight / pipes.Count;
+        public float Pressure => FluidPhysics.StoragePressure(FillRatio);
+
+        internal bool HasIncompatibleNeighbor;
+        internal int FirstPort;
 
         public long Capacity;
         public long StoredAmount;
@@ -22,12 +32,5 @@ namespace Core.NetworkManagment.Fluids
 
         public long FreeSpaceLeft =>
             Capacity - StoredAmount;
-    }
-
-    public enum FluidType
-    {
-        None,
-        Water,
-        Steam
     }
 }
