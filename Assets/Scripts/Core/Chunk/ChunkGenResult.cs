@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Core;
 using Core.Block;
 using UnityEngine;
 
@@ -8,6 +9,7 @@ public class ChunkGenResult
     public byte[] blocks; //Chunk_Size^3
     public BlockStateContainer[] states;
     public Dictionary<int, int> blockDamage;
+    internal TileEntitySave tileSave;
     public bool needsSaveUpdate;
     public MeshData meshData;
     public MeshUtilityCustom.ChunkMeshUploadData meshUploadData;

@@ -15,7 +15,7 @@ namespace Core.Item
         public static Item PlankItem;
         public static Item TreeTrunkItem;
         public static Item Sapling;
-        
+        public static Item TankBlock;
         
         static ItemDatabase()
         {
@@ -126,6 +126,11 @@ namespace Core.Item
             Sapling = new Item(31, "Sapling", isBlock: true, BlockDataBase.SaplingBlock.id, textureIndex: 2,
                 maxStackSize: 64);
             ItemRegistry.RegisterItem(Sapling);
+            
+            // Tank block
+            TankBlock = new Item(32, "TankBlock", isBlock: true, BlockDataBase.TankBlock.id, textureIndex: 12,
+                maxStackSize: 64);
+            ItemRegistry.RegisterItem(TankBlock);
         }
     
         public static void Init(){}

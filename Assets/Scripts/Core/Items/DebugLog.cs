@@ -30,6 +30,55 @@ namespace Core.Items
 
             ChunkManager cm = Object.FindAnyObjectByType<ChunkManager>();
             TileEntity tile = cm.GetTileEntity(pos);
+            
+            if (tile is TankTile tank)
+            {
+                var storage = tank.Storage;
+
+                Debug.Log(
+                    $"===== TANK =====\n" +
+                    $"Position: {pos}\n" +
+                    $"Fluid: {storage.Fluid}\n" +
+                    $"Stored: {storage.StoredAmount} L\n" +
+                    $"Capacity: {storage.Capacity} L\n" +
+                    $"Free space: {storage.FreeSpaceLeft} L\n" +
+                    $"Fill: {storage.FillRatio:P1}\n" +
+                    $"Pressure: {storage.OutletPressure:F4} bar\n" +
+                    $"Storage type: {storage.Type}\n" +
+                    $"Dirty: {tank.IsDirty()}");
+            }
+            else if (tile is PipeTile pipe)
+            {
+                Debug.Log(
+                    $"===== PIPE =====\n" +
+                    $"Position: {pos}\n" +
+                    $"Fluid: {pipe.Fluid}\n" +
+                    $"Stored: {pipe.FluidAmount} L\n" +
+                    $"Capacity: {pipe.Capacity} L\n" +
+                    $"Fill: {pipe.FillRatio:P1}\n" +
+                    $"Pressure: {pipe.Pressure:F4} bar\n" +
+                    $"Dirty: {pipe.IsDirty()}");
+
+                var network = pipe.Network;
+
+                if (network != null)
+                {
+                    Debug.Log(
+                        $"===== FLUID NETWORK =====\n" +
+                        $"Network ID: {network.NetworkId}\n" +
+                        $"Fluid: {network.Fluid}\n" +
+                        $"Pipes: {network.Pipes.Count}\n" +
+                        $"Segments: {network.SegmentCount}\n" +
+                        $"Stored: {network.StoredAmount} L\n" +
+                        $"Capacity: {network.Capacity} L\n" +
+                        $"Fill: {network.FillRatio:P1}\n" +
+                        $"Peak pressure: {network.Pressure:F4} bar");
+                }
+                else
+                {
+                    Debug.Log("Pipe has no network yet.");
+                }
+            }
 
             if (tile != null)
             {

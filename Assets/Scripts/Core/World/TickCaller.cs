@@ -54,6 +54,7 @@ namespace Core
             }
 
             RunInstantTicks();
+            chunkManager.Fluids.Tick(frameDelta);
             RunScheduledTicks();
             RunRandomTicks(frameDelta);
         }

@@ -34,6 +34,7 @@ namespace Core.Block
         public static Block PipeBlock;
         public static Block TreeTrunk;
         public static Block SaplingBlock;
+        public static Block TankBlock;
         
         static BlockDataBase()
         {
@@ -162,6 +163,10 @@ namespace Core.Block
             // Sapling block
             SaplingBlock = new SaplingBlock(27);
             BlockRegistry.RegisterBlock(SaplingBlock);
+            
+            // Tank block
+            TankBlock = new TankBlock(28, "TankBlock", MaterialDatabase.Metal, top: 12, side: 12, bottom: 12);
+            BlockRegistry.RegisterBlock(TankBlock);
             
             Debug.Log("Blocks registered (static)");
         }

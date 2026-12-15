@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Linq;
 using Core.Block;
 using Core.Block.TileEntities;
+using Core.NetworkManagment.Fluids;
 using Core.Rendering;
 using Core.Shapes;
 using Core.TileEntities;
@@ -47,6 +48,7 @@ namespace Core
         private readonly Queue<ChunkGenResult> completedMeshRebuilds = new Queue<ChunkGenResult>();
         private int nextMeshRevision;
         private TickCaller tickCaller;
+        public FluidSystem Fluids { get; } = new();
 
         // --- new: track pending requests so we don't enqueue duplicates
         private HashSet<Vector3Int> pendingRequests = new HashSet<Vector3Int>();
@@ -179,6 +181,8 @@ namespace Core
             shuttingDown = true;
             foreach (Chunk chunk in chunks.Values)
             {
+                if (chunk.tileSave?.Dirty == true)
+                    WorldSaveSystem.SaveChanges(chunk);
                 tickCaller?.UnregisterChunk(chunk);
                 ClearTileEntities(chunk);
                 ClearBlockEntities(chunk);
@@ -308,6 +312,12 @@ namespace Core
 
             bool hasSavedBefore = WasChunkLoadedFromDisk(res.coord);
             
+            // Preserve the current state if a live chunk is being rebuilt.
+            if (chunk.tileEntities.Count > 0)
+                chunk.tileSave?.Capture(chunk);
+            else
+                chunk.tileSave = res.tileSave;
+            
             // Remove old runtime logic while its block data is still available.
             tickCaller?.UnregisterChunk(chunk);
             ClearTileEntities(chunk);
@@ -350,6 +360,8 @@ namespace Core
                     }
                 }
             }
+            
+            chunk.tileSave?.FinishRestore();
 
             // Lighting and loaded-neighbor state are authoritative only after the
             // chunk is installed. The generation worker intentionally returns data
@@ -567,14 +579,10 @@ namespace Core
         private void RemoveChunk(Chunk chunk)
         {
             Vector3Int coord = chunk.coord;
+            WorldSaveSystem.SaveChanges(chunk);
             pagedTerrainStorage?.Remove(coord);
             tickCaller?.UnregisterChunk(chunk);
             ClearTileEntities(chunk);
-            if (chunk.isDirty)
-            {
-                WorldSaveSystem.SaveChunk(coord, chunk);
-                chunk.isDirty = false;
-            }
             
             UnregisterBlockLightSources(chunk);
 
@@ -1090,6 +1098,7 @@ namespace Core
                 SpawnTileEntityAtWorldPos(block, worldPos);
                 tickCaller?.OnBlockChanged(worldPos, 0, id);
             }
+            chunk.tileSave?.FinishRestore();
         }
 
         public byte GetBlockAtWorldPos(Vector3Int worldPos)
@@ -1275,6 +1284,7 @@ namespace Core
 
             tile.Attach(this, worldPos, block.id);
             chunk.tileEntities.Add(local, tile);
+            chunk.tileSave?.Restore(local, tile);
             tile.OnLoad();
         }
 
@@ -1462,14 +1472,9 @@ namespace Core
 
         public void SaveWorld()
         {
-            foreach (var kvp in chunks)
+            foreach (Chunk chunk in chunks.Values)
             {
-                Chunk chunk = kvp.Value;
-                if (chunk.isDirty)
-                {
-                    WorldSaveSystem.SaveChunk(chunk.coord, chunk);
-                    chunk.isDirty = false;
-                }
+                WorldSaveSystem.SaveChanges(chunk);
             }
             
             // Empty chunks have no live Chunk to mark dirty. Reload their saved data

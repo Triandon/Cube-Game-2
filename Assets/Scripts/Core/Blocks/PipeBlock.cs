@@ -54,25 +54,6 @@ namespace Core.Blocks
             return (state ?? CreateDefaultState()).With(BlockStateKeys.DirectionalFacing,
                 GetHorizontalFacingTowardPlayer(context.Player));
         }
-
-        public override bool OnActivated(Vector3Int position, BlockStateContainer state, Block.Block block, Transform player, ChunkManager cm)
-        {
-            PlayerEntity playerE = player.GetComponent<PlayerEntity>();
-            ItemStack heldStack = playerE != null
-                ? playerE.GetHeldItemStack()
-                : ItemStack.Empty;
-
-            if (heldStack != null && !heldStack.IsEmpty) return false;
-            
-            int connected = 0;
-            for (int i = 0; i < Directions.Length; i++)
-                if (cm.GetBlockAtWorldPos(position + Directions[i].Offset) == id)
-                    connected |= 1 << i;
-
-            cm.UpdateBlockStates(position, current => CycleConnections(current, connected));
-            
-            return true;
-        }
         
         private static void CycleConnections(BlockStateContainer state, int connected)
         {

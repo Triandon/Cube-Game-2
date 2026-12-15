@@ -40,6 +40,9 @@ namespace Core.TileEntities
         }
 
         public static bool HasTileEntity(byte blockId) => typesByBlock.ContainsKey(blockId);
+        
+        internal static string GetId(byte blockId) =>
+            typesByBlock.TryGetValue(blockId, out TileEntityType type) ? type.Id : null;
 
         public static TileEntityType Get(string id)
         {

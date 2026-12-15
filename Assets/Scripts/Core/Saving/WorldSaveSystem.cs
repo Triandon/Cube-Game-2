@@ -11,8 +11,9 @@ namespace Core
     {
         // Version 1: The base line
         // Version 2: Added block health and damage.
+        // Version 3: Adds pipes and stores tile entity data
         
-        private const int ChunkSaveVersion = 2;
+        private const int ChunkSaveVersion = 3;
         private const int SkyOcclusionSaveVersion = 1;
     
         private static string persistentDataPath;
@@ -120,27 +121,25 @@ namespace Core
             {
                 return true;
             }
-
             return false;
+        }
 
-            // Old code, mabye usable later
-            try
+        internal static void SaveChanges(Chunk chunk)
+        {
+            if (chunk.isDirty)
             {
-                using FileStream stream = File.OpenRead(path);
-                using BinaryReader reader = new BinaryReader(stream);
-
-                return reader.ReadInt32() == ChunkSaveVersion &&
-                       reader.ReadInt32() == Chunk.CHUNK_SIZE;
-
+                SaveChunk(chunk.coord, chunk);
+                chunk.isDirty = false;
             }
-            catch (IOException)
+            else if (chunk.tileSave?.Dirty == true)
             {
-                return false;
+                chunk.tileSave.Flush(GetChunkPath(chunk.coord), chunk);
             }
         }
 
         public static void SaveChunk(Vector3Int coord, Chunk chunk)
         {
+            chunk.tileSave?.Flush(GetChunkPath(coord), chunk);
             Directory.CreateDirectory(GetChunkDirectory());
 
             using FileStream stream = File.Create(GetChunkPath(coord));

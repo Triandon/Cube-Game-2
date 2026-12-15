@@ -11,6 +11,27 @@ namespace Core.TileEntities
         public byte BlockId { get; private set; }
         public bool IsRemoved { get; private set; }
         public BlockStateContainer State => World?.GetBlockStateAtWorldPos(Position);
+        
+        private Chunk owner;
+        private bool dirty;
+        internal bool HasSavedData { get; private set; }
+
+        public virtual void Save(CompoundTag tag) { }
+        public virtual void Load(CompoundTag tag) { }
+        public bool IsDirty() => dirty;
+
+        public void MarkDirty()
+        {
+            if (IsRemoved || dirty) return;
+            dirty = true;
+            if (owner != null) (owner.tileSave ??= new TileEntitySave()).MarkDirty();
+        }
+
+        internal void MarkSaved(bool hasData)
+        {
+            HasSavedData = hasData;
+            dirty = false;
+        }
 
         // Opt in once, when the instance is created. Unused tick types cost no callbacks.
         public virtual bool HasInstantTick => false;
@@ -25,6 +46,8 @@ namespace Core.TileEntities
             World = world ?? throw new ArgumentNullException(nameof(world));
             Position = position;
             BlockId = blockId;
+            owner = world.GetChunkFromWorldPos(position);
+            if (dirty) (owner.tileSave ??= new TileEntitySave()).MarkDirty();
         }
 
         internal void Remove(bool blockRemoved = false)
@@ -34,8 +57,15 @@ namespace Core.TileEntities
 
             IsRemoved = true;
             if (blockRemoved)
+            {
+                if (HasSavedData)
+                    owner.tileSave.MarkDirty();
                 OnBlockRemoved();
+            }
+                
             OnRemoved();
+            World.Fluids.Disconnect(this);
+            owner = null;
         }
 
         // Called after both the block data and this instance are available in the world.

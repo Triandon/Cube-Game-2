@@ -17,6 +17,7 @@ namespace Core
         public BlockStateContainer[] states;
 
         internal Dictionary<int, int> blockDamage;
+        internal TileEntitySave tileSave;
         public int DamageBlockCount => blockDamage?.Count ?? 0;
         
         public Dictionary<Vector3Int, InventoryHolder> blockEntities = new Dictionary<Vector3Int, InventoryHolder>();

@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace Core.NetworkManagment.Fluids
@@ -7,55 +8,35 @@ namespace Core.NetworkManagment.Fluids
         public const float Gravity = 9.81f;
         public const float PascalPerBar = 100000f;
         public const float Atmosphere = 1.01325f;
+        public const int PipeLitres = 400;
+        public const float SteelRating = 50f;
+        public const float WaterVapourPressure = 0.023f; // absolute bar, about 20 C
+        internal const double MinimumGauge = WaterVapourPressure - Atmosphere;
         
         // One bloc = 1 meter
+        
+        // Darcy-Weisbach with area 0.4 m², diameter 0.714 m and friction factor 0.02.
+        // The squared flow rate is in litres/s, not cubic metres/s.
+        internal const double ResistancePerMetre = 8.75e-10;
 
         public static float Density(FluidType fluid) => fluid == FluidType.Steam ? 0.6f : 1000f;
 
-        private const float Clearance = 0.02f;
+        internal static double Elevation(double meters) => meters * 0.0981;
 
-        public static float StoragePressure(float fillRatio) =>
-            Atmosphere * ((0.5f + Clearance) / (1f + Clearance - fillRatio) - 1f);
+        public static float CalculateHeightPressure(float heightDif, float density) =>
+            density * Gravity * heightDif / PascalPerBar;
 
-        public static float FillAtPressure(float gaugeBar) =>
-            gaugeBar <= StoragePressure(0f)
-                ? 0f
-                : Mathf.Clamp01(1f + Clearance - (0.5f + Clearance) * Atmosphere / (Atmosphere * gaugeBar));
+        public static float CalculateAvailablePressure(float sourcePressure, float pumpPressure,
+            float destinationPressure, float heightDifference, float density) =>
+            sourcePressure + pumpPressure - destinationPressure -
+            CalculateHeightPressure(heightDifference, density);
 
-        public static float CalculateHeightPressure(float heightDif, float density)
+        public static float CalculateFlowRate(float availablePressure, float resistance, float maxFlowRate)
         {
-            return (density * Gravity * heightDif) / PascalPerBar;
-        }
-        
-        public static float CalculateAvailablePressure(
-            float sourcePressure,
-            float pumpPressure,
-            float destinationPressure,
-            float heightDifference,
-            float density)
-        {
-            float heightPressure = CalculateHeightPressure(
-                heightDifference, density);
-
-            return sourcePressure
-                   + pumpPressure
-                   - destinationPressure
-                   - heightPressure;
-        }
-
-        public static float CalculateFlowRate(float availablePressure,
-            float resistance, float maxFlowRate)
-        {
-            if (availablePressure <= 0f)
-                return 0f;
-
-            if (resistance <= 0f)
-                return maxFlowRate;
-
-            float flowRate = Mathf.Sqrt(
-                availablePressure / resistance);
-
-            return Mathf.Min(flowRate, maxFlowRate);
+            if (availablePressure <= 0 || maxFlowRate <= 0) return 0;
+            return resistance <= 0
+                ? maxFlowRate
+                : Math.Min((float)Math.Sqrt(availablePressure / resistance), maxFlowRate);
         }
 
     }

@@ -16,6 +16,7 @@ public static class ThreadedChunkProcessor
         const int S = CHUNK_SIZE;
         Vector3Int coord = req.coord;
         Dictionary<int, int> loadedBlockDamage = null;
+        TileEntitySave loadedTiles = null;
         bool needsSaveUpdate = false;
             
         if (req.allowDiskLoad &&
@@ -30,6 +31,7 @@ public static class ThreadedChunkProcessor
                 req.blocks = savedChunk.blocks;
                 req.states = savedChunk.states;
                 loadedBlockDamage = savedChunk.blockDamage;
+                loadedTiles = savedChunk.tileSave;
                 needsSaveUpdate = savedChunk.isDirty;
                 req.specialMeshBlocks = savedChunk.GetSpecialMeshBlocksSnapshot();
 
@@ -109,6 +111,7 @@ public static class ThreadedChunkProcessor
                 skyLight, blockLight)
             {
                 blockDamage = loadedBlockDamage,
+                tileSave = loadedTiles,
                 needsSaveUpdate = needsSaveUpdate
             };
         }

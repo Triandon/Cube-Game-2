@@ -7,30 +7,23 @@ namespace Core.NetworkManagment.Fluids
     {
         public int NetworkId { get; }
 
-        public readonly List<PipeTile> pipes = new();
-        public readonly List<FluidPort> ports = new();
+        internal readonly List<PipeTile> pipes = new();
+        internal readonly List<PipeSegment> segments = new();
+        internal readonly List<FluidPort> ports = new();
 
         public IReadOnlyList<PipeTile> Pipes => pipes;
         public IReadOnlyList<FluidPort> Ports => ports;
+        
+        public int SegmentCount => segments.Count;
+        public long Capacity => (long)pipes.Count * FluidPhysics.PipeLitres;
+        public long StoredAmount { get; internal set; }
+        public long FreeSpaceLeft => Capacity - StoredAmount;
+        public FluidType Fluid => StoredAmount == 0 ? FluidType.None : FluidType.Water;
+        public float FillRatio => Capacity == 0 ? 0 : (float)StoredAmount / Capacity;
 
-        private long totalHeight;
-        public float Height => pipes.Count == 0 ? 0 : (float)totalHeight / pipes.Count;
-        public float Pressure => FluidPhysics.StoragePressure(FillRatio);
+        // Peak local gauge pressure. Use PipeTile.Pressure for a specific position.
+        public double Pressure { get; internal set; }
 
-        internal bool HasIncompatibleNeighbor;
-        internal int FirstPort;
-
-        public long Capacity;
-        public long StoredAmount;
-
-        public FluidType Fluid;
-
-        public float FillRatio =>
-            Capacity > 0
-                ? (float)StoredAmount / Capacity
-                : 0f;
-
-        public long FreeSpaceLeft =>
-            Capacity - StoredAmount;
+        internal FluidNetwork(int id) => NetworkId = id;
     }
 }
