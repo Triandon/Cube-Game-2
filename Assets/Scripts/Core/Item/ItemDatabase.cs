@@ -16,6 +16,7 @@ namespace Core.Item
         public static Item TreeTrunkItem;
         public static Item Sapling;
         public static Item TankBlock;
+        public static Item DPFlowMeter;
         
         static ItemDatabase()
         {
@@ -131,6 +132,10 @@ namespace Core.Item
             TankBlock = new Item(32, "TankBlock", isBlock: true, BlockDataBase.TankBlock.id, textureIndex: 12,
                 maxStackSize: 64);
             ItemRegistry.RegisterItem(TankBlock);
+            
+            //Dif perssure flow meterr
+            DPFlowMeter = new DPFlowMeter(33, "DPFlowMeter", isBlock: false, 0, textureIndex: 77, maxStackSize: 1);
+            ItemRegistry.RegisterItem(DPFlowMeter);
         }
     
         public static void Init(){}
