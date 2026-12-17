@@ -39,9 +39,9 @@ namespace Core.Items
                     $"===== TANK =====\n" +
                     $"Position: {pos}\n" +
                     $"Fluid: {storage.Fluid}\n" +
-                    $"Stored: {storage.StoredAmount} L\n" +
+                    $"Stored: {storage.StoredAmount:0.###} L\n" +
                     $"Capacity: {storage.Capacity} L\n" +
-                    $"Free space: {storage.FreeSpaceLeft} L\n" +
+                    $"Free space: {storage.FreeSpaceLeft:0.###} L\n" +
                     $"Fill: {storage.FillRatio:P1}\n" +
                     $"Pressure: {storage.OutletPressure:F4} bar\n" +
                     $"Storage type: {storage.Type}\n" +
@@ -53,7 +53,7 @@ namespace Core.Items
                     $"===== PIPE =====\n" +
                     $"Position: {pos}\n" +
                     $"Fluid: {pipe.Fluid}\n" +
-                    $"Stored: {pipe.FluidAmount} L\n" +
+                    $"Stored: {pipe.FluidAmount:0.###} L\n" +
                     $"Capacity: {pipe.Capacity} L\n" +
                     $"Fill: {pipe.FillRatio:P1}\n" +
                     $"Pressure: {pipe.Pressure:F4} bar\n" +
@@ -69,7 +69,7 @@ namespace Core.Items
                         $"Fluid: {network.Fluid}\n" +
                         $"Pipes: {network.Pipes.Count}\n" +
                         $"Segments: {network.SegmentCount}\n" +
-                        $"Stored: {network.StoredAmount} L\n" +
+                        $"Stored: {network.StoredAmount:0.###} L\n" +
                         $"Capacity: {network.Capacity} L\n" +
                         $"Fill: {network.FillRatio:P1}\n" +
                         $"Peak pressure: {network.Pressure:F4} bar");

@@ -1,4 +1,6 @@
+using System.Linq;
 using Core.Block;
+using Core.Blocks;
 
 namespace Core.TileEntities
 {
@@ -22,7 +24,7 @@ namespace Core.TileEntities
                 "tree_trunk", () => new TreeTrunkTile(), BlockDataBase.TreeTrunk);
             
             PipeTile = TileEntityRegistry.Register(
-                "pipe", () => new PipeTile(), BlockDataBase.PipeBlock);
+                "pipe", () => new PipeTile(), BlockRegistry.GetAllBlocks().OfType<PipeBlock>().ToArray());
             
             TankTile = TileEntityRegistry.Register(
                 "tank", () => new TankTile(), BlockDataBase.TankBlock);

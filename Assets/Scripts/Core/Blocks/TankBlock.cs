@@ -34,14 +34,14 @@ namespace Core.Blocks
 
             FluidStorage storage = tank.Storage;
 
-            long added = storage.Fill(
+            double added = storage.Fill(
                 FluidType.Water,
                 storage.FreeSpaceLeft);
 
             Debug.Log(
                 $"Tank {position} | " +
-                $"+{added} L | " +
-                $"{storage.StoredAmount}/{storage.Capacity} L");
+                $"+{added:0.###} L | " +
+                $"{storage.StoredAmount:0.###}/{storage.Capacity:0.###} L");
 
             return true;
         }

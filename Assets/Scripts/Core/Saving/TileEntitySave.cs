@@ -125,7 +125,10 @@ namespace Core
             foreach (var entry in chunk.TileEntities)
             {
                 TileEntity tile = entry.Value;
-                if (!tile.IsDirty() && !tile.HasSavedData) continue;
+                // A shared pipe segment marks only one tile dirty per affected chunk.
+                // Capture every pipe's local share before the network is disconnected.
+                if (!tile.IsDirty() && !tile.HasSavedData && !(tile is PipeTile pipe && pipe.FluidAmount > 0))
+                    continue;
                 var local = entry.Key;
                 int index = ArrayIndexing.ToIndex(local.x, local.y, local.z);
                 var tag = new CompoundTag();

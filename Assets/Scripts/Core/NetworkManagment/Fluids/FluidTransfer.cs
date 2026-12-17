@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Core.NetworkManagment.Fluids
 {
-        // Faces point from the calling tile towards an adjacent pipe. By default a
+    // Faces point from the calling tile towards an adjacent pipe. By default a
     // declaration lasts one regular tick. Persistent declarations end on Stop or unload.
     public static class TransferFluid
     {
@@ -54,40 +54,8 @@ namespace Core.NetworkManagment.Fluids
         internal PipeSegment.End Out;
 
         internal bool Persistent;
-        internal bool Requested;
         internal bool Active;
 
-        // Relative outlet height within the tank.
-        private double OutletFraction =>
-            Port.UseFaceHeights
-                ? (Face.y + 1) * 0.5
-                : 0;
-
-        // Physical elevation of the connection.
-        internal double PortY =>
-            Owner.Position.y
-            + (Port.UseFaceHeights ? Face.y * 0.5 : 0);
-
-        // Amount of fluid physically accessible from this outlet.
-        internal long Available
-        {
-            get
-            {
-                var storage = Port.Storage;
-
-                long reserve = (long)System.Math.Ceiling(
-                    storage.Capacity * OutletFraction);
-
-                return System.Math.Max(
-                    0L,
-                    storage.StoredAmount - reserve);
-            }
-        }
-
-        internal double HeadAt(long amount) =>
-            Port.Head(PortY, OutletFraction, amount);
-
-        internal double Head =>
-            HeadAt(Port.Storage.StoredAmount);
+        internal FlowSolver Group;
     }
 }

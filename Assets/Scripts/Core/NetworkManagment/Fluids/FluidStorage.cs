@@ -16,32 +16,49 @@ namespace Core.NetworkManagment.Fluids
         Pressurized
     }
 
-    // A single fluid at a time. All amounts are whole units.
+    // A single fluid at a time. Amounts are in litres, including fractions.
     public class FluidStorage
     {
         public event Action Changed;
-        public long Capacity { get; protected set; }
-        public long StoredAmount { get; private set; }
+        public double Capacity { get; protected set; }
+        public double StoredAmount { get; private set; }
         public FluidType Fluid { get; private set; }
-        public float FillRatio => Capacity == 0 ? 0f : (float)StoredAmount / Capacity;
-        public long FreeSpaceLeft => Capacity - StoredAmount;
+        public float FillRatio => Capacity == 0 ? 0f : (float)(StoredAmount / Capacity);
+        public double FreeSpaceLeft => Capacity - StoredAmount;
         
-        public StorageType Type { get; set; }
-        public float TankHeight { get; set; } // metres above the bottom outlet
-        public float RegulatedPressure { get; set; } // gauge bar above the water
-        public float AirClearance { get; set; } = 0.02f; // fraction of capacity left for air at full
+        private StorageType type;
+        private float height, pressure, clearance = 0.02f;
+        internal event Action SettingsChanged;
 
-        internal readonly FlowLimit Supply = new();
-        internal readonly FlowLimit Intake = new();
-
+        public StorageType Type
+        {
+            get => type;
+            set { if (type != value) { type = value; SettingsChanged?.Invoke(); } }
+        }
+        public float TankHeight
+        {
+            get => height;
+            set { if (height != value) { height = value; SettingsChanged?.Invoke(); } }
+        }
+        public float RegulatedPressure
+        {
+            get => pressure;
+            set { if (pressure != value) { pressure = value; SettingsChanged?.Invoke(); } }
+        }
+        public float AirClearance
+        {
+            get => clearance;
+            set { if (clearance != value) { clearance = value; SettingsChanged?.Invoke(); } }
+        }
+        
         // The air in an initially empty sealed tank starts at atmospheric pressure.
         public double OutletPressure => PressureAt(StoredAmount);
 
-        internal double PressureAt(long amount, double outletFraction = 0)
+        internal double PressureAt(double amount, double outletFraction = 0)
         {
             double fill = Capacity == 0
                 ? 0
-                : (double)amount / Capacity;
+                : amount / Capacity;
 
             // Calculate the depth of water above the outlet.
             double depth = Math.Max(0, TankHeight)
@@ -61,21 +78,22 @@ namespace Core.NetworkManagment.Fluids
             return head;
         }
 
-        public FluidStorage(long capacity)
+        public FluidStorage(double capacity)
         {
-            if (capacity < 0) throw new ArgumentOutOfRangeException(nameof(capacity));
+            if (!(capacity >= 0) || double.IsInfinity(capacity))
+                throw new ArgumentOutOfRangeException(nameof(capacity));
             Capacity = capacity;
         }
 
         public bool Accepts(FluidType fluid) =>
             fluid != FluidType.None && (Fluid == FluidType.None || Fluid == fluid);
 
-        public long Fill(FluidType fluid, long amount)
+        public double Fill(FluidType fluid, double amount)
         {
-            if (amount <= 0 || !Accepts(fluid))
+            if (!(amount > 0) || !Accepts(fluid))
                 return 0;
 
-            long added = Math.Min(amount, FreeSpaceLeft);
+            double added = Math.Min(amount, FreeSpaceLeft);
 
             if (added > 0)
             {
@@ -88,12 +106,12 @@ namespace Core.NetworkManagment.Fluids
             return added;
         }
 
-        public long Drain(long amount)
+        public double Drain(double amount)
         {
-            if (amount <= 0)
+            if (!(amount > 0))
                 return 0;
 
-            long removed = Math.Min(amount, StoredAmount);
+            double  removed = Math.Min(amount, StoredAmount);
 
             StoredAmount -= removed;
 

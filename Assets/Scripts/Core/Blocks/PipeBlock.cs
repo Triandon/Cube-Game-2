@@ -1,5 +1,6 @@
 using Core.Block;
 using Core.Item;
+using Core.NetworkManagment.Fluids;
 using Core.TileEntities;
 using Player;
 using UnityEngine;
@@ -8,6 +9,11 @@ namespace Core.Blocks
 {
     public class PipeBlock : Block.Block
     {
+        // Per-block storage in litres, pressure rating in gauge bar, absolute roughness in metres.
+        public virtual double Capacity => FluidPhysics.PipeLitres;
+        public virtual double MaxPressure => FluidPhysics.SteelRating;
+        public virtual double Roughness => FluidPhysics.SteelRoughness;
+        
         
         // Keep the same order as the preset bits. The unrotated connector extends along +Z.
         private static readonly (string Key, Vector3Int Offset, string Opposite)[] Directions =
@@ -41,7 +47,7 @@ namespace Core.Blocks
         public override bool HasTileEntity => true;
         public override TileEntity CreateTileEntity()
         {
-            return new PipeTile();
+            return new PipeTile(Capacity, MaxPressure, Roughness);
         }
 
         public override BlockStateContainer GetStateForPlacement(BlockPlacementContext context)

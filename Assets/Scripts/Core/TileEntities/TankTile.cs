@@ -1,5 +1,6 @@
 using System.IO;
 using Core.Block;
+using Core.Blocks;
 using Core.NetworkManagment.Fluids;
 
 namespace Core.TileEntities
@@ -51,8 +52,7 @@ namespace Core.TileEntities
             {
                 var pos = Position + direction.Offset;
 
-                if (World.GetBlockAtWorldPos(pos) !=
-                    BlockDataBase.PipeBlock.id)
+                if (!(BlockRegistry.GetBlock(World.GetBlockAtWorldPos(pos)) is PipeBlock))
                     continue;
 
                 World.SetBlockState(
@@ -67,20 +67,19 @@ namespace Core.TileEntities
             if (Storage.StoredAmount == 0)
                 return;
 
-            tag.PutLong("amount", Storage.StoredAmount);
+            tag.PutDouble("amount", Storage.StoredAmount);
             tag.PutInt("fluid", (int)Storage.Fluid);
         }
 
         public override void Load(CompoundTag tag)
         {
-            long amount = tag.GetLong("amount");
+            double amount = tag.GetDouble("amount");
 
             int fluid = tag.GetInt(
                 "fluid",
                 (int)FluidType.Water);
 
-            if (amount < 0 ||
-                amount > Storage.Capacity ||
+            if (!(amount >= 0 && amount <= Storage.Capacity) ||
                 (amount > 0 && fluid != (int)FluidType.Water))
             {
                 throw new InvalidDataException(

@@ -55,7 +55,7 @@ public class DPFlowMeterUI : MonoBehaviour
     {
         ItemStack heldStack = playerEntity.GetHeldItemStack();
 
-        if (!heldStack.IsEmpty && heldStack.Item.id == ItemDatabase.DPFlowMeter.id)
+        if (heldStack != null && !heldStack.IsEmpty && heldStack.Item.id == ItemDatabase.DPFlowMeter.id)
         {
             root.SetActive(true);
             UpdateMeter();
@@ -72,27 +72,26 @@ public class DPFlowMeterUI : MonoBehaviour
             return;
 
         TileEntity tile = cm.GetTileEntity(targetPos);
-        
-        if (tile == null)
-            return;
 
         if (tile is TankTile tank)
         {
             var storage = tank.Storage;
 
-            volumeText.text = "Volume: " + storage.StoredAmount;
-            pressureText.text = "Pressure: " + storage.OutletPressure;
-            capacityText.text = "Capacity: " + storage.Capacity;
+            volumeText.text = $"Volume: {storage.StoredAmount:0.###} L";
+            pressureText.text = $"Pressure: {storage.OutletPressure:0.0000} bar";
+            capacityText.text = $"Capacity: {storage.Capacity:0.###} L";
             fluidTypeText.text = "Fluid Type: " + storage.Fluid;
         }
         else if (tile is PipeTile pipe)
         {
-            var network = pipe.Network;
-
-            volumeText.text = "Volume: " + pipe.FluidAmount;
-            pressureText.text = "Pressure: " + pipe.Pressure;
-            capacityText.text = "Capacity: " + pipe.Capacity;
-            fluidTypeText.text = "Fluid Type: " + network.Fluid;
+            volumeText.text = $"Volume: {pipe.FluidAmount:0.###} L";
+            pressureText.text = $"Pressure: {pipe.Pressure:0.0000} bar";
+            capacityText.text = $"Capacity: {pipe.Capacity:0.###} L";
+            fluidTypeText.text = "Fluid Type: " + pipe.Fluid;
+        }
+        else
+        {
+            volumeText.text = pressureText.text = capacityText.text = fluidTypeText.text = "";
         }
     }
 }
